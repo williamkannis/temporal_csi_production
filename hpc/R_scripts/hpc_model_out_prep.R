@@ -107,8 +107,9 @@ message("[", Sys.time(), "] Setting model prediction settings...")
 
 pred_len <- 100
 n_iter <- 1000
-ci_min <- 0.025
-ci_max <- 0.975
+ci_bound <- 0.95
+ci_min <- (1-ci_bound)/2
+ci_max <- 1-ci_min
 
 message(
   "[", Sys.time(),
@@ -117,9 +118,7 @@ message(
   " predictor values using ",
   n_iter,
   " posterior draws. Estiamting credible intervals at ",
-  ci_min,
-  " and ",
-  ci_max
+  ci_bound
 )
 
 
@@ -192,8 +191,8 @@ gamma_coef <- out$summary(
   .args = list(probs = c(ci_min, ci_max))
 ) %>% 
   rename(
-    lwr = `2.5%`,
-    upr = `97.5%`
+    lwr = paste0(ci_min*100,"%"),
+    upr = paste0(ci_max*100,"%")
   ) %>% 
   mutate(
     overlap0 = case_when(
@@ -267,8 +266,8 @@ theta_coef <- out$summary(
   .args = list(probs = c(ci_min, ci_max))
 ) %>% 
   rename(
-    upr = `97.5%`,
-    lwr = `2.5%`
+    lwr = paste0(ci_min*100,"%"),
+    upr = paste0(ci_max*100,"%")
   ) %>% 
   mutate(
     overlap0 = case_when(
