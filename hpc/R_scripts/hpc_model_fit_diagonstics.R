@@ -39,7 +39,7 @@ if (length(arg) < 1) {
   stop("Missing required arguments")
 }
 
-message("[", Sys.time(), "] Task id ", ar, " loaded")
+message("[", Sys.time(), "] Task id ", arg, " loaded")
 
 ###  Select model file  ### 
 message("[", Sys.time(), "] Selecting model file...")
@@ -157,10 +157,10 @@ if (mod.type == "tweedie") {
   print(data.frame(
     tolerance = c(1e-6, 1e-8, 1e-10, 1e-12),
     M = c(
-      qpois(1 - 1e-6, lambda_max),
-      qpois(1 - 1e-8, lambda_max),
-      qpois(1 - 1e-10, lambda_max),
-      qpois(1 - 1e-12, lambda_max)
+      qpois(1 - 1e-6, max_lambda),
+      qpois(1 - 1e-8, max_lambda),
+      qpois(1 - 1e-10, max_lambda),
+      qpois(1 - 1e-12, max_lambda)
     )
   )
   )
@@ -176,19 +176,19 @@ if (mod.type == "tweedie") {
     write.csv(NULL,file.path(diag_dir,paste0("LOW_M_",mods)))
   } else {
     
+    message("[", Sys.time(), "] No issues with M")
+    
   }
-  
-  message("[", Sys.time(), "] No issues with M")
   
   ### Run model fit function  ###
   message("[", Sys.time(), "] Running model fit function...")
   
   diag <- tweedie_diagnostics(
     fit = out,
-    y = data_list$all_production_mean$y,
-    st = data_list$all_production_mean$st,
-    yr = data_list$all_production_mean$yr,
-    rg = data_list$all_production_mean$rg
+    y = data_list$y,
+    st = data_list$st,
+    yr = data_list$yr,
+    rg = data_list$rg
   )
   
   message("[", Sys.time(), "] Model fit function ran successfully")
