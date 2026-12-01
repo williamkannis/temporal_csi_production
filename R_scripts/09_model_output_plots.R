@@ -1,19 +1,23 @@
 
 # House keeping  ---------------------------------------------------------------
+rm(lisst = ls())
 
 # Packages
 library(dplyr)
+library(stringr)
 library(ggplot2)
 
 # Directories
+out_dir <- "outputs"
 plot_dir <- "figures"
 
 # Data
-coef_df <- data_list$coef_gamma
-theta <- data_list$coef_theta
-predictions_theta <- data_list$predictions_theta
-pred_response <- data_list$predictions_response
-pred_prop_change <-data_list$predictions_prop_change
+out_list <- readRDS(file.path(out_dir,"model_output_summaries.rds"))
+coef_df <- out_list$coef_gamma
+theta <- out_list$coef_theta
+predictions_theta <- out_list$predictions_theta
+pred_response <- out_list$predictions_response
+pred_prop_change <-out_list$predictions_prop_change
 
 
 # CSI Plots  -------------------------------------------------------------------
@@ -21,7 +25,8 @@ pred_prop_change <-data_list$predictions_prop_change
 coef_df %>% 
   group_by(response,species) %>% 
   summarise(n=n()) %>% 
-  arrange(species)
+  arrange(species) %>% 
+  print(n=35)
 
 # USE THIS ONE. Includes annual effects
 
@@ -55,7 +60,7 @@ pop_coef <- coef_df %>%
     response,
     x_var,
     z_var,
-    mean,
+    median,
     lwr,
     upr,
     overlap0_all
@@ -80,7 +85,7 @@ yr_vars <-coef_df %>%
     response,
     x_var,
     z_var,
-    mean,
+    median,
     lwr,
     upr,
     overlap0_all
@@ -133,7 +138,8 @@ minmax_slopes <-predictions_theta %>%
   bind_rows(pop_coef) %>% 
   
   # Add in annual coef
-  bind_rows(yr_vars)
+  bind_rows(yr_vars) #%>% 
+  #filter(species != "LUCGOO")
 
 # Plotting parameters
 sp_colors <- 
@@ -145,9 +151,36 @@ sp_colors <-
     "LUCGOO" = "#2f2585",
     "POELAT" = "#2b695c"
   )
+
+# Source - https://stackoverflow.com/a/8197703
+# Posted by John Colby, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-11-25, License - CC BY-SA 3.0
+
+gg_color_hue <- function(n) {
+  hues = seq(15, 375, length = n + 1)
+  hcl(h = hues, l = 65, c = 100)[1:n]
+}
+
+sp_colors <- c("black",gg_color_hue(6))
+names(sp_colors) <- c(
+  "all",
+  "FUNCHR",
+  "GAMHOL",
+  "HETFOR",
+  "JORFLO",
+  "LUCGOO",
+  "POELAT"
+)
+
+
+
+
 pd <- position_dodge(width = .8)
 # responses <- c("sample_den","biomass_mean","production_mean","ptob")
-responses <- c("interval_density","interval_biomass_mean","production_mean","ptob")
+responses <- c(
+  "interval_mean_wt","ptob","interval_density",
+  "interval_biomass_mean","production_mean"
+  )
 
 # Create plot for each response
 lapply(responses, function(r) {
@@ -220,11 +253,11 @@ lapply(responses, function(r) {
       # linewidth = 2,
     )+
     
-    # Global coef mean
+    # Global coef median
     geom_point(
       aes(
         y=x_var,
-        x=mean,
+        x=median,
         color = species
       ),
       position = pd,
@@ -291,29 +324,29 @@ lapply(responses, function(r) {
     )#+
   #labs(title = r);print(plot)
   
-  # # Export plot
-  # plot_name <- paste0("coef_csi_plot_",r,"_v4.png")
-  # plot_height <- 13*1.5
-  # ggsave(
-  #   file.path(
-  #     plot_dir,
-  #     "csi_coef",
-  #     plot_name
-  #   ),
-  #   plot = plot,
-  #   bg = "transparent",
-  #   width = 5,
-  #   height = plot_height,
-  #   dpi = 300
-  # )
+  # Export plot
+  plot_name <- paste0("coef_csi_plot_",r,"_v4.png")
+  plot_height <- 13*1.5
+  ggsave(
+    file.path(
+      plot_dir,
+      "csi_coef",
+      plot_name
+    ),
+    plot = plot,
+    bg = "transparent",
+    width = 5,
+    height = plot_height,
+    dpi = 300
+  )
 })
 
-# Gamma plots  ----------------------------------------------------------------- 
+# Theta plots  ----------------------------------------------------------------- 
 
 theta_cb <- predictions_theta %>% 
   distinct(species,response,z_var,x_var)
 
-theta_plots <- lapply(1:nrow(gamma_cb), function(i){
+theta_plots <- lapply(1:nrow(theta_cb), function(i){
   
   # Extract predictions for selected variable combination
   selection <- theta_cb[i,]
@@ -334,8 +367,8 @@ theta_plots <- lapply(1:nrow(gamma_cb), function(i){
   act_df$z <- act_df[[selection$z_var]]
     
   # x axis name
-  if(predictor == "wet_sum_365day") x_name <- "Hydroperiods (days)"
-  if(predictor == "pisc_index") x_name <- "Predator abundance (CPUE)"
+  if(selection$z_var == "wet_sum_365day") x_name <- "Hydroperiods (days)"
+  if(selection$z_var == "pisc_index") x_name <- "Predator abundance (CPUE)"
   
   #### Create plots  ###
   g_plot <- ggplot(
@@ -362,22 +395,22 @@ theta_plots <- lapply(1:nrow(gamma_cb), function(i){
       data=act_df,
       aes(
         x=z,
-        y=mean, 
+        y=median, 
         alpha = overlap0,
-        color = mean > 0
-        # color = mean
+        color = median > 0
+        # color = median
       ),
       size = 2.5
     )+
     geom_errorbar(
-      data=slope_df,
+      data=act_df,
       aes(
         x=z,
         ymin =lwr,
         ymax = upr,
         alpha = overlap0,
-        color = mean > 0
-        # color = mean
+        color = median > 0
+        # color = median
       ),
       linewidth = 1,
       inherit.aes = FALSE
@@ -414,20 +447,19 @@ theta_plots <- lapply(1:nrow(gamma_cb), function(i){
   
 })
 names(theta_plots) <- paste(
-  theta_combo$species,
-  theta_combo$response,
-  theta_combo$z_var,
-  var_combo$x_var,
+  theta_cb$species,
+  theta_cb$response,
+  theta_cb$z_var,
+  theta_cb$x_var,
   sep = "_"
   )
-plot_list
+
   
 plotter <- function(species,response,z,x) {
-  outer_name <- paste(species,response,sep="_")
-  inner_name <- paste(z,x,sep="_")
-  gamma_plots[[outer_name]][[inner_name]]
+  name <- paste(species,response,z,x,sep="_")
+  theta_plots[[name]]
 }
-plotter("POELAT","ptob","pisc_index","peri_vol_int")
+plotter("LUCGOO","production_mean","wet_sum_365day","dsldd_int")
 
 p <-list(
   plotter("all","interval_density","wet_sum_365day","depth"),
@@ -437,14 +469,18 @@ p <-list(
   plotter("all","interval_density","pisc_index","plt_cov_int"),
   plotter("all","interval_biomass_mean","pisc_index","plt_cov_int"),
   plotter("all","production_mean","pisc_index","plt_cov_int"),
-  plotter("all","ptob","wet_sum_365day","plt_cov_int")
+  plotter("all","ptob","wet_sum_365day","plt_cov_int")#,
+  # plotter("all","interval_density","wet_sum_365day","dsldd_int"),
+  # plotter("all","interval_biomass_mean","wet_sum_365day","dsldd_int"),
+  # plotter("all","production_mean","wet_sum_365day","dsldd_int"),
+  # plotter("all","ptob","wet_sum_365day","dsldd_int")
   
 )
 
 a <-cowplot::plot_grid(
   plotlist = p,
   ncol = 4,
-  nrow = 2,
+  nrow = 3,
   align = "hv",
   axis = "none",
   byrow = TRUE
@@ -481,7 +517,7 @@ mean_pred_df <- pred_response %>%
   # Change one set of mean parameters (doesn't matter which, both are equal) 
   # to intercept. These will be used in absence of sig CSI
   filter(
-    z_var == "pisc_index",
+    z_var == "wet_sum_365day",
     z_cat == "mean"
   ) %>% 
   mutate(z_cat = "int") %>% 
@@ -499,10 +535,10 @@ pred_df <- mean_pred_df %>%
 # All combination of spcies, plots, and drivers to plot
 response_cb <- pred_response %>% 
   group_by(species, response, x_var) %>% 
-  summarise(
-    y_max = max(pred_md, pred_lo, pred_up)*1.01,
-    y_min <- min(for_df$pred_md, for_df$pred_lo, for_df$pred_up)*1.01
-  )
+  # summarise(
+  #   y_max = max(pred_md, pred_lo, pred_up)*1.01,
+  #   y_min <- min(for_df$pred_md, for_df$pred_lo, for_df$pred_up)*1.01
+  # )
   distinct(species, response, x_var)
 
 # Set min and max y value for each species and resonse
@@ -541,6 +577,13 @@ pred_plots <- lapply(1:nrow(response_cb), function(i){
     ) 
   y_min <- minmax_select$y_min
   y_max <- minmax_select$y_max
+  
+  # Change DSD to normal scale
+  if(x_v == "dsldd_int") {
+    plot_df <- plot_df %>% 
+      mutate(x_raw_range = exp(x_raw_range)-1)
+
+  }
     
   # Set colors based on z_range and var
   z_colors <- c(
@@ -615,43 +658,57 @@ names(pred_plots) <- paste(
 
 
 
+
+
+
+
+
 # Make into grid for each species
-species <- unique(stringr::str_split_fixed(mods, "_", n = 2)[,1])
-lapply(species, function(s){
+# ordering for grid
+pred_order <- tidyr::crossing(
+  resp = forcats::fct_inorder(
+    c(
+      "interval_mean_wt",
+      "interval_density",
+      "interval_biomass_mean",
+      "production_mean",
+      "ptob"
+    )
+    )
+  ,
+  pred = forcats::fct_inorder(
+    c(
+      "depth",
+      "dsldd_int",
+      "plt_cov_int",
+      "peri_vol_int"
+    )
+    )
+) %>% 
+  tidyr::unite("combined", resp, pred, sep = " ") |>
+  pull(combined)
+
+
+species <- word(names(pred_plots),1)
+lapply(species, function(s) {
   
-  # ordering for grid
-  resp_order <- c(
-    "interval_mean_wt",
-    "interval_density",
-    "interval_biomass_mean",
-    "production_mean",
-    "ptob"
-  )
-  pred_order <- c(
-    "depth",
-    "dsldd_int",
-    "plt_cov_int",
-    "peri_vol_int"
-  )
-  sp_resp_order <- sapply(
-    resp_order, 
-    function(x) paste(s,x,sep = "_")
-  )
+  # Extract species of interest
+  name_list <- all_list <- names(pred_plots)[word(names(pred_plots),1) == s]
+  plot_list <- pred_plots[name_list]
   
-  # Extract plots and reorder
-  plot_list <- unlist(pred_plots[sp_resp_order])
-  order <- apply(expand.grid(sp_resp_order, pred_order), 1, paste, collapse = ".")
-  plots_ordered <-plot_list[order]
+  # Create plot order
+  names(plot_list) <- word(names(plot_list),start=2, end =3)
+  plot_list <- plot_list[pred_order]
   
   # Plot
   plot <- cowplot::plot_grid(
-    plotlist = plots_ordered,
+    plotlist = plot_list,
     ncol = 4,
     nrow = 5,
     # nrow = 4,
     align = "hv",
     axis = "none",
-    byrow = FALSE
+    byrow = T
   )
   
   # Export
@@ -680,6 +737,10 @@ prop_plot_df <-pred_prop_change %>%
   
   # Filter to only include credible CSIs, or global values in absence of CSI
   filter(
+    # x_var %in% c("peri_vol_int") & 
+    #   z_var == "wet_sum_365day" &
+    #   z_cat == "mean" |
+      
     x_var %in% c("peri_vol_int","dsldd_int") & 
       z_var == "wet_sum_365day" &
       z_cat == "mean" |
@@ -687,6 +748,10 @@ prop_plot_df <-pred_prop_change %>%
       x_var == "depth"  & 
       z_var == "wet_sum_365day" &
       z_cat != "mean" |
+      
+      # x_var == "dsldd_int"  & 
+      # z_var == "wet_sum_365day" &
+      # z_cat != "mean" |
       
       x_var == "plt_cov_int"  & 
       z_var == "pisc_index" &
@@ -708,6 +773,17 @@ prop_plot_df <-pred_prop_change %>%
       cat == "wet_sum_365day_mean" ~ 17,
       cat == "pisc_index_mean"   ~ 20
     ),
+    # x_pos = case_when(
+    #   cat == "depth_min"         ~ 1,
+    #   cat == "depth_max"         ~ 3,
+    #   cat == "plt_cov_int_min"   ~ 6,
+    #   cat == "plt_cov_int_max"   ~ 8,
+    #   cat == "dsldd_int_min"    ~ 11,
+    #   cat == "dsldd_int_max"    ~ 13,
+    #   cat == "peri_vol_int_mean" ~ 16,
+    #   cat == "wet_sum_365day_mean" ~ 19,
+    #   cat == "pisc_index_mean"   ~ 22
+    # ),
     # x_pos = x_pos *-1
   )
 
@@ -841,17 +917,25 @@ ggsave(
 
 plot_cats <- data.frame(
   x_var = c("depth","depth","plt_cov_int","plt_cov_int",
+            "peri_vol_int","dsldd_int","dsldd_int"),
+  z_var = c("wet_sum_365day","wet_sum_365day","pisc_index", "pisc_index",
+            "pisc_index", "wet_sum_365day","wet_sum_365day"),
+  z_cat = c("min","max","min","max","mean","min","max")
+)
+
+plot_cats <- data.frame(
+  x_var = c("depth","depth","plt_cov_int","plt_cov_int",
             "peri_vol_int","dsldd_int"),
   z_var = c("wet_sum_365day","wet_sum_365day","pisc_index", "pisc_index",
-            "pisc_index", "pisc_index"),
+            "pisc_index", "wet_sum_365day"),
   z_cat = c("min","max","min","max","mean","mean")
 )
 
 plot_cats <- data.frame(
   x_var = c("depth","plt_cov_int",
             "peri_vol_int","dsldd_int"),
-  z_var = c("pisc_index", "pisc_index",
-            "pisc_index", "pisc_index"),
+  z_var = c("wet_sum_365day", "wet_sum_365day",
+            "wet_sum_365day", "wet_sum_365day"),
   z_cat = c("mean","mean","mean","mean")
 )
 
@@ -871,6 +955,13 @@ lapply(1:nrow(plot_cats),function(i){
       species != "all"
     )
   
+  # if(x == "dsldd_int") {
+  #   plot_df <- plot_df %>% 
+  #     mutate(x_raw_range = exp(x_raw_range)-1)
+  # }
+  # NEEEDS WORK
+    
+  
   p <-ggplot() +
     
     # Postive stacked bars
@@ -889,7 +980,7 @@ lapply(1:nrow(plot_cats),function(i){
 })
 
 # Annual predictors
-annual_df <- theta %>% 
+annual_df <- predictions_theta %>% 
   filter(
     x_var == "int",
     response == "production_mean",
@@ -897,6 +988,8 @@ annual_df <- theta %>%
     # z_var == "pisc_index"
     z_var == "wet_sum_365day"
   )
+
+
 
 ggplot() +
   
