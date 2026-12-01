@@ -671,6 +671,99 @@ message(
 )
 
 
+# Predicted responses annual effects  ------------------------------------------
+
+# Predict responses for each z driver, x interaction, and x 
+# category (i.e., min, max, mean) 
+message(
+  "[", Sys.time(),
+  "] Predicting response values across ", 
+  pred_len, 
+  " values of each z predictor"
+)
+
+# Calculate min, mean, and max for each x varaible
+x_minmax <- x_data %>% 
+  select(-int) %>% 
+  pivot_longer(everything(),names_to = "x_var") %>% 
+  group_by(x_var) %>% 
+  summarise(
+    min = min(value),
+    mean = 0,  # Mean is zero due to scale/centering
+    max = max(value)
+  )
+
+apred_start <- Sys.time()
+
+response_annual_pred_raw <- lapply(1:nrow(var_combo_response), function(p) {
+  
+  # Extract indicated variables
+  x_v <- var_combo_response[p,2]
+  z_v <- var_combo_response[p,1]
+  x_r <- var_combo_response[p,3]
+  
+  # Extract x data for interaction (min, mean, or max x)
+  x_value <- x_minmax[x_minmax$x_var == x_v, x_r, drop = T]
+  
+  # Create predictions for every iteration of gamma predictions
+  pred_list <- lapply(seq_along(theta_pred_raw), function(i){
+    
+    # Extract intercept and slope
+    df <- theta_pred_raw[[i]] %>% 
+      filter(
+        z_var == z_v,
+        z_cat != "mean" | is.na(z_cat)
+      )
+    int_df <- df %>% 
+      filter(
+        x_var == "int"
+      )
+    int<- int_df %>% 
+      pull(pred)
+    theta <- df %>% 
+      filter(
+        x_var == x_v
+      ) %>% 
+      pull(pred)
+    
+    # Extract range of z values both scale/centered and raw
+    z_range <- int_df %>% 
+      pull(z_range)
+    z_raw_range <- int_df %>% 
+      pull(z_raw_range)
+    
+    if(length(int) != length(theta)){
+      stop("length of intercept and slope for annual predictions do not match")
+    }
+    
+    # Create prediction on log scale
+    pred <- int + theta*x_value
+    
+    # Prepare output into dataframe
+    data.frame(
+      iter = unique(df$iter),
+      species = sp,
+      response = response,
+      z_var = z_v,
+      x_var = x_v,
+      x_cat = x_r,
+      z_range= z_range,
+      z_raw_range = z_raw_range,
+      pred = pred
+    )
+  })
+}) %>% 
+  bind_rows()
+
+apred_end <- Sys.time()
+message(
+  "[", Sys.time(), 
+  "] Annual response predictions created in ", 
+  round(difftime(apred_end, apred_start, units = "mins"), 2),
+  " minutes"
+)
+
+
 # Predicted responses (summary; min,med,max CSI)  ------------------------------
 
 # Combine random and fixed effect predictions
@@ -681,6 +774,16 @@ response_pred_raw <- response_pred_raw_random %>%
 message("[", Sys.time(), "] Summarizing response predictions...")
 
 response_pred <- response_pred_raw %>% 
+  select(-iter) %>% 
+  group_by(across(-pred)) %>% 
+  summarize(
+    pred_md = quantile(pred, probs = 0.5, na.rm = TRUE),
+    pred_lo = quantile(pred, probs = ci_min, na.rm = TRUE),
+    pred_up = quantile(pred, probs = ci_max, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+response_annual_pred <- response_annual_pred_raw %>% 
   select(-iter) %>% 
   group_by(across(-pred)) %>% 
   summarize(
@@ -789,6 +892,7 @@ out_data <- list(
   theta_coef,
   theta_pred,
   response_pred,
+  response_annual_pred,
   prop_change
 )
 
@@ -797,15 +901,16 @@ name_prefix <- c(
   "coef_theta",
   "predictions_theta",
   "predictions_response",
+  "predictions_annual_response",
   "predictions_prop_change"
 )
 
 lapply(seq_along(out_data), function(x) {
   
   file_name <- file.path(export_dir,paste0(name_prefix[x],master_name))
-  saveRDS(out_data[[x]],file_name)
+  # saveRDS(out_data[[x]],file_name)
   
-  message("[", Sys.time(), "] ", file_name, "exported")
+  message("[", Sys.time(), "] ", file_name, " exported")
 }
 )
 message("[", Sys.time(), "] Exports finished")
