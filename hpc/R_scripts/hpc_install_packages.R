@@ -39,6 +39,10 @@ print(.libPaths())
 # Check if packages are installed  ---------------------------------------------
 
 req_pck <- c("cmdstanr")
+req_pck <- c(
+  "cmdstanr","ggplot2", "bayesplot", "posterior", 
+  "dplyr", "stringr", "tidytable", "tidyr"
+  )
 installed <- installed.packages()[, "Package"]
 missing_pkgs <- req_pck[!(req_pck %in% installed)]
 
