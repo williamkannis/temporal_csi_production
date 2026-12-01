@@ -12,16 +12,18 @@ data {
   array[S] int<lower=1, upper=R> rg;  // region-site bridge
   array[N] real y;                    // outcome array
   array[N] row_vector[K] x;           // period-level predictor data
+  array[N] real x_fixed;              // period-level predictor data for fixed effects
   array[R] matrix[T, L] z;            // year-level predictor data, by region
 }
 
 parameters {
-  matrix[L,K] gamma;                  // year-level effect coefficents
+  vector[1] theta_fixed;               // fixed effect coefficents quad effect
+  matrix[L,K] gamma;                   // year-level effect coefficents
   array[R] matrix[K,T] theta_raw;      // standardized year-level deviations
-  vector[S] st_raw;                   // standardized site effect deviations
-  cholesky_factor_corr[K] L_omega;    // Cholesky transformed correlation matrix
-  vector<lower=0>[K] sigma;             // year-level effect coefficents error
-  real<lower=0> tau;                // site random effect error
+  vector[S] st_raw;                    // standardized site effect deviations
+  cholesky_factor_corr[K] L_omega;     // Cholesky transformed correlation matrix
+  vector<lower=0>[K] sigma;            // year-level effect coefficents error
+  real<lower=0> tau;                   // site random effect error
   // vector<lower=0>[R] tau;           // site random effect error
   real<lower=0> phi;
   real<lower=1, upper=2> power;
@@ -29,6 +31,8 @@ parameters {
 }
 
 transformed parameters {
+  
+  
   array[R] matrix[K,T] theta;          // year_region-level effect coefficents
   vector[S] st_eff;                   // site random effect
 
@@ -51,7 +55,10 @@ transformed parameters {
       int t = yr[n];
       int s = st[n];
       int r = rg[s];
-      eta[n] = x[n] * theta[r][,t] + st_eff[s];
+      eta[n] = x[n] * theta[r][,t] + 
+        x_fixed[n] * theta_fixed[1] +
+        // square(x_fixed[n]) * theta_fixed[2] +
+        st_eff[s];
     }
     mu = exp(eta);
     
@@ -83,7 +90,7 @@ model {
 
   // Hyperpriors
   to_vector(gamma) ~ normal(0, 1);
-
+  theta_fixed  ~ normal(0, 1);
   for (r in 1:R)
     to_vector(theta_raw[r]) ~ std_normal();
 
