@@ -1114,8 +1114,8 @@ hurdle_diagnostics <- function(
   if (is.null(hu_draws))
     stop("Could not find hu in the fitted model.")
   
-  if (is.null(get_scalar(draws, "shape")))
-    stop("Could not find shape in the fitted model.")
+  if (is.null(get_scalar(draws, "alpha")))
+    stop("Could not find alpha in the fitted model.")
   
   if (ncol(y_rep) != N ||
       ncol(mu_draws) != N ||
@@ -1168,7 +1168,7 @@ hurdle_diagnostics <- function(
   
   draws <- draws[keep, , drop = FALSE]
   
-  shape_draws <- get_scalar(draws, "shape")
+  alpha_draws <- get_scalar(draws, "alpha")
   
   n_draws <- nrow(draws)
   
@@ -1221,8 +1221,8 @@ hurdle_diagnostics <- function(
       
       gamma_rep[i, ] <- rgamma(
         n = length(positive_idx),
-        shape = shape_draws[i],
-        rate = shape_draws[i] /
+        shape = alpha_draws[i],
+        rate = alpha_draws[i] /
           mu_draws[i, positive_idx]
       )
       
@@ -1335,7 +1335,7 @@ hurdle_diagnostics <- function(
            mu_draws[i, positive_idx]) /
         (
           mu_draws[i, positive_idx] /
-            sqrt(shape_draws[i])
+            sqrt(alpha_draws[i])
         )
     }
     
@@ -2160,7 +2160,7 @@ hurdle_diagnostics <- function(
     posterior = list(
       mu = mu_draws,
       hu = hu_draws,
-      shape = shape_draws,
+      alpha = alpha_draws,
       expected = expected_draws
     ),
     
