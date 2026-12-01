@@ -33,10 +33,12 @@ n = K_T*K_S*group_size
 gamma <- list(  # first value in each vector is beta intercept
   c(5.27,.3,0.04),
   c(0,-0.07,0.02),
-  c(.3,.08,-0.1),
+  # c(.3,.08,-0.1),
   c(-.04,-.3,.1),
   c(.1,.1,0.02))
-sigma <- c(.41,.15,.46,.21,.21)
+# sigma <- c(.41,.15,.46,.21,.21)
+sigma <- c(.41,.15,.21,.21)
+theta_fixed <- c(.5,-0.1)
 tau <- .69
 # tau <- c(.69, .3, .1)
 
@@ -55,13 +57,15 @@ cor.mat = matrix(
   4, 
   4
 )
-cor.mat = rcorrmatrix(d = 5)
+# cor.mat = rcorrmatrix(d = 5)
+cor.mat = rcorrmatrix(d = 4)
 cov.mat <-diag(sigma) %*% cor.mat  %*%  diag(sigma)
 
 
 # number of predictors
 n_beta <- length(gamma)
 n_gamma <- length(gamma[[1]])
+n_fixed <- length(theta_fixed)
 
 # Create groupings
 group_t <- rep(seq_len(K_T), each = group_size*K_S)
@@ -93,13 +97,21 @@ beta <- do.call(
   )
 )
 
+# Create fixed quad effects data
+X_fixed <- rnorm(n)
+
 # Create site error
 site_error <- rnorm(K_S,0,tau)
 # site_error <- sapply(1:K_S, function(s) rnorm(1,0,tau[group_r[s]]))
 site_error_full <- site_error[group_s]
 
 # Simulate response data
-mu <- exp(rowSums(X*beta) + site_error_full)
+# mu <- exp(rowSums(X*beta) + site_error_full)
+mu <- exp(
+  rowSums(X*beta) + 
+    theta_fixed[1]*X_fixed +
+    theta_fixed[2]*X_fixed^2 +
+    site_error_full)
 y <- rtweedie(n,mu = mu, phi = phi, power = power)
 
 # First level data
@@ -122,10 +134,11 @@ z_data <- aperm(z_bind,c(3,1,2))
 
 x_data <- data %>% 
   # mutate(intercept = 1) %>% 
-  dplyr::select(intercept,x1,x2,x3,x4)
+  # dplyr::select(intercept,x1,x2,x3,x4)
+dplyr::select(intercept,x1,x2,x3)
 
 stan_data <- list(
-  M = 60,
+  M = 1000,
   N = nrow(data),
   `T` = n_distinct(data$group_t),
   S = n_distinct(data$group_s),
@@ -137,6 +150,7 @@ stan_data <- list(
   st = data$group_s,
   rg = group_r,
   x = x_data,
+  x_fixed = X_fixed,
   z = z_data
 )
 
@@ -148,18 +162,18 @@ out <- mod$sample(
   iter_sampling = 2000,
   iter_warmup = 1000,
   chains = 4,
-  parallel_chains = 2,
+  parallel_chains = 4,
   init = 0.5
 )
 
-out110$summary()
-out110$diagnostic_summary()
+out$summary()
+out$diagnostic_summary()
 
  
-real <- c(do.call(cbind,gamma),sigma,tau,phi,power)
+real <- c(do.call(cbind,gamma),theta_fixed,sigma,tau,phi,power)
 # real <- c(do.call(cbind,gamma),sigma,tau,shape)
 means <- out$summary(
-  c("gamma","sigma","tau","phi","power"),
+  c("gamma","theta_fixed","sigma","tau","phi","power"),
   "mean",
   quantile, 
   .args = list(probs = c(0.025, 0.975))

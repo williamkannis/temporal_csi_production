@@ -20,11 +20,11 @@ n = K_T*K_S*group_size
 gamma <- list(  # first value in each vector is beta intercept
   c(-.3,.3,0.04),
   c(0,-0.07,0.02),
-  c(.3,.08,-0.1),
   c(-.04,-.3,.1),
   c(.1,.1,0.02))
+theta_fixed <- c(.5,-0.1)
 delta <- c(-1.5,.1,-.3,.7,-.6)
-sigma <- c(.41,.15,.46,.21,.21)
+sigma <- c(.41,.15,.21,.21)
 tau <- .69
 # tau <- c(.69, .3, .1)
 # tau <- c(.69, .69, .69)
@@ -34,15 +34,15 @@ tau <- .69
 alpha <- 2
 
 # COV matrix
-cor.mat = matrix(
-  c(1,.3,.8,.2,
-    .3,1,.5,.05,
-    .8,.5,1,.3,
-    .2,.05,.3,1),
-  4, 
-  4
-)
-cor.mat = rcorrmatrix(d = 5)
+# cor.mat = matrix(
+#   c(1,.3,.8,.2,
+#     .3,1,.5,.05,
+#     .8,.5,1,.3,
+#     .2,.05,.3,1),
+#   4, 
+#   4
+# )
+cor.mat = rcorrmatrix(d = 4)
 cov.mat <-diag(sigma) %*% cor.mat  %*%  diag(sigma)
 
 
@@ -50,6 +50,7 @@ cov.mat <-diag(sigma) %*% cor.mat  %*%  diag(sigma)
 n_beta <- length(gamma)
 n_beta_h <- length(delta)
 n_gamma <- length(gamma[[1]])
+n_fixed <- length(theta_fixed)
 
 # Create groupings
 group_t <- rep(seq_len(K_T), each = group_size*K_S)
@@ -84,6 +85,9 @@ beta <- do.call(
   )
 )
 
+# Create fixed quad effects data
+X_fixed <- rnorm(n)
+
 # Create site error
 site_error <- rnorm(K_S,0,tau)
 # site_error <- sapply(1:K_S, function(s) rnorm(1,0,tau[group_r[s]]))
@@ -95,7 +99,10 @@ H_zero <- plogis(theta_logit)
 hurdle <- rbernoulli(n,p =H_zero)
 
 # Simulate response data
-mu <- rowSums(X*beta) + site_error_full
+mu <- rowSums(X*beta) + 
+  theta_fixed[1]*X_fixed +
+  theta_fixed[2]*X_fixed^2 +
+  site_error_full
 # scale <- exp(mu)/alpha
 rate <- alpha/exp(mu)
 y <- rep(0,n)
@@ -120,7 +127,6 @@ data$group_s <- group_s
 # data$group_r <-reg_bridge[hurdle]
 # regyear_no0 <- data %>% distinct(group_t,group_r)
 
-
 # second level data
 data2_list <- lapply(Z_list, function(Z) {
   df <- data.frame(Z)
@@ -142,7 +148,7 @@ z_data <- aperm(z_bind,c(3,1,2))
 
 x_data <- data %>% 
   # mutate(intercept = 1) %>% 
-  dplyr::select(intercept,x1,x2,x3,x4)
+  dplyr::select(intercept,x1,x2,x3)
 
 
 stan_data <- list(
@@ -158,6 +164,7 @@ stan_data <- list(
   st = data$group_s,
   rg = group_r,
   x = x_data,
+  x_fixed = X_fixed,
   x_hurdle = X_hurdle,
   z = z_data
 )
@@ -165,16 +172,13 @@ stan_data <- list(
 mod <- cmdstan_model(
   "hpc/stan_scripts/hurdle_mvn_regyear_effects.stan"
 )
-# mod <- cmdstan_model(
-#   "stan_scripts/gamma_mvn_second_level_regyear_effects.stan"
-# )
 
 out <- mod$sample(
   data = stan_data,
   iter_sampling = 2000,
   iter_warmup = 1000,
   chains = 4,
-  parallel_chains = 2,
+  parallel_chains = 4,
   init = 0.5
 )
 
@@ -190,9 +194,9 @@ bayesplot::ppc_dens_overlay(
 # loo::loo(loo::extract_log_lik(out))
 
 
-real <- c(do.call(cbind,gamma),delta,sigma,tau,alpha)
+real <- c(do.call(cbind,gamma),theta_fixed,delta,sigma,tau,alpha)
 means <- out$summary(
-  c("gamma","delta","sigma","tau","alpha"),
+  c("gamma","theta_fixed","delta","sigma","tau","alpha"),
   "mean",
   quantile, 
   .args = list(probs = c(0.025, 0.975))
