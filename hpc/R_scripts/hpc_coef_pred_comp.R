@@ -16,7 +16,7 @@ library(dplyr)
 
 # Directories
 input_dir <- "hpc/intermediate"
-export_dir <- "hpc/" 
+export_dir <- "hpc/outputs" 
 
 
 # Load in data  ================================================================
@@ -88,8 +88,7 @@ data_list <- lapply(file_list, function(x) {
 ### Export into one file  ###
 message("[", Sys.time(), "] Starting exporting...")
 
-file_name <- file.path(export_dir,"model_output_summaries.rds")
-saveRDS(data_list, )
+saveRDS(data_list, file.path(export_dir,"model_output_summaries.rds"))
 
 message("[", Sys.time(), "] Exports finished")
 
