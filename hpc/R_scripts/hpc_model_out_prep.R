@@ -53,7 +53,7 @@ message("[", Sys.time(), "] Loaded in following arguments: ",arg)
 ### Select in model file based on slurm argument  ###
 message(
   "[", Sys.time(), "] Selecting model file based on command arguments... "
-  )
+)
 
 out_file <- list.files(out_dir)[arg]
 
@@ -99,7 +99,7 @@ response <- stringr::str_split_fixed(mods, "_", n = 2)[2]
 message(
   "[", Sys.time(), 
   "] Indices for species: ", sp, " and response: ", response, " created"
-  )
+)
 
 
 ### Model prediction settings
@@ -164,6 +164,9 @@ message("[", Sys.time(), "] Preparing x input data...")
 x_data <- data_list$x
 x_data_raw <- data_list$x_raw
 
+x_fixed_data <- data_list$x_fixed 
+x_fixed_data_raw <- data_list$x_raw_fixed
+
 message("[", Sys.time(), "] x input data prepared")
 
 
@@ -185,7 +188,7 @@ message("============================================================")
 message("[", Sys.time(), "] Summarizing gamma coefficients...")
 
 gamma_coef <- out$summary(
-  "gamma",
+  c("gamma","theta_fixed"),
   median,
   quantile, 
   .args = list(probs = c(ci_min, ci_max))
@@ -240,20 +243,32 @@ gamma_coef <- out$summary(
     ), 
     by = "x_idx"
   ) %>% 
-  select(-x_idx,-z_idx)
+  select(-x_idx,-z_idx) %>% 
+  
+  # Add names for fixed effect mannually - UPDATE THIS IN FUTURE
+  mutate(
+    z_var = case_when(
+      variable == "theta_fixed[1]" ~ "int",
+      T ~ z_var
+    ),
+    x_var = case_when(
+      variable == "theta_fixed[1]" ~ "dsldd_int",
+      T ~ x_var
+    )
+  )
 
 message("[", Sys.time(), "] Gamma coef summary created")
 
 
 ### Create gamma bridge linking gamma parameters with predictor names  ###
-  message("[", Sys.time(), "] Creating gamma-varaible name bridge...")
+message("[", Sys.time(), "] Creating gamma-varaible name bridge...")
 gamma_bridge <- gamma_coef %>% 
   distinct(variable,z_var,x_var)
 message("[", Sys.time(), "] Gamma-varaible name bridge created")
 
 
 # Theta coefficient summary  ---------------------------------------------------
-  
+
 # Region/year specific first level effect coefficients
 
 ### Extract median and 95% CIs  ###
@@ -308,7 +323,7 @@ theta_coef <- out$summary(
       x_var = colnames(data_list$x)
     ), 
     by = "x_idx"
-    ) %>% 
+  ) %>% 
   
   # Region name bridge
   left_join(
@@ -317,7 +332,7 @@ theta_coef <- out$summary(
       region = dimnames(data_list$z)[[1]]
     ), 
     by = "r_idx"
-    ) %>% 
+  ) %>% 
   
   # Wateryear name bridge
   left_join(
@@ -326,15 +341,15 @@ theta_coef <- out$summary(
       wateryear = dimnames(data_list$z)[[2]]
     ), 
     by = "y_idx"
-    ) %>% 
+  ) %>% 
   select(-x_idx,-r_idx,-y_idx) %>% 
-
+  
   # Add second level predictor data
   mutate(wateryear = as.numeric(wateryear)) %>% 
   left_join(
     z_data_raw,
     by = join_by(wateryear,region)
-    )
+  )
 
 
 message("[", Sys.time(), "] Theta coef summary created")
@@ -367,7 +382,7 @@ n_draws <- nrow(gamma_draws)
 
 message("[", Sys.time(), "] ", n_draws, " gamma model draws extracted")
 
-  
+
 ### Find all combinations of variables  ###
 message("[", Sys.time(), "] Extracting all combinations of x and z drivers...")
 
@@ -384,7 +399,7 @@ message(
   "] Predicting theta values across ", 
   pred_len, 
   " values of each z predictor"
-  )
+)
 tpred_start <- Sys.time()
 
 theta_pred_raw <- lapply(seq_len(n_iter), function(i) {
@@ -443,14 +458,14 @@ theta_pred_raw <- lapply(seq_len(n_iter), function(i) {
       z_range = z_mat[,predictor],
       z_raw_range = z_raw_range,
       pred = pred
-      ) %>%
+    ) %>%
       mutate(
         z_cat = case_when(
           z_range == min(z_range) ~ "min",
           z_range == 0 ~ "mean",  #global effect
           z_range == max(z_range) ~ "max"
         )
-    )
+      )
   }
   ) %>% 
     bind_rows()
@@ -481,20 +496,19 @@ theta_pred <- theta_pred_raw %>%
     pred_lo = quantile(pred, probs = ci_min, na.rm = TRUE),
     pred_up = quantile(pred, probs = ci_max, na.rm = TRUE),
     .groups = "drop"
-    )
+  )
 
 message("[", Sys.time(), "] Theta predictions summarized")
 
-# Predicted responses (raw; min,med,max CSI)  ----------------------------------
+# Predicted responses - random effects (raw; min,med,max CSI)  -----------------
 
 # Use predicted thetas to predict responses across 1st level predictors. 
-# Predictions are summarized with median and 95% credible intervals
 
 # X and Z combos used for response predictions
 message(
   "[", Sys.time(),
   "] Extracting all combinations of x and z drivers for response predictions..."
-  )
+)
 
 var_combo_response <- var_combo_theta %>% 
   filter(x_var !="int") %>% 
@@ -506,7 +520,7 @@ message(
   "] Extracted ", 
   nrow(var_combo_response), 
   " combinations"
-  )
+)
 
 
 # Predict responses for each x driver, z interaction, and z 
@@ -519,7 +533,7 @@ message(
 )
 rpred_start <- Sys.time()
 
-response_pred_raw <- lapply(1:nrow(var_combo_response), function(p) {
+response_pred_raw_random <- lapply(1:nrow(var_combo_response), function(p) {
   
   # Extract indicated variables
   x_v <- var_combo_response[p,2]
@@ -581,10 +595,87 @@ message(
   "] Response predictions created in ", 
   round(difftime(rpred_end, rpred_start, units = "mins"), 2),
   " minutes"
+)
+
+
+# Predicted responses - fixed effects (raw; min,med,max CSI)  ------------------
+
+# Create predicted response values for fixed effect. 
+message(
+  "[", Sys.time(),
+  "] Predicting response values across ", 
+  pred_len, 
+  " values of fixed x predictor"
+)
+
+# Extract draws
+theta_fixed_draws <- out$draws(
+  c("gamma[1,1]","theta_fixed"),
+  format = "draws_matrix"
+) 
+
+
+# Prepare input predictor data
+x_fixed_mat <- matrix(
+  0,
+  nrow = pred_len,
+  ncol = 2
+)
+colnames(x_fixed_mat) <- c("int", "dsldd_int")
+x_fixed_mat[,"dsldd_int"] <- seq(
+  min(x_fixed_data),
+  max(x_fixed_data),
+  length.out = pred_len
+)
+x_fixed_mat[,"int"] <- 1
+
+# Prepare raw data for plotting
+x_fixed_raw_range <- seq(
+  min(x_fixed_data_raw),
+  max(x_fixed_data_raw),
+  length.out = pred_len
+)
+
+
+rpredfx_start <- Sys.time()
+response_pred_raw_fixed <- lapply(seq_len(n_iter), function(i) {
+  
+  # Randomly extract coefficients from posterior
+  iter <- sample(seq_len(n_draws),1,replace = T)
+  theta <- theta_fixed_draws[iter,,drop = T]
+  
+  # Create prediction on log scale
+  pred <- x_fixed_mat %*% theta
+  
+  # Prepare output into dataframe
+  data.frame(
+    iter = i,
+    species = sp,
+    response = response,
+    x_var = "dsldd_int",
+    z_var = "wet_sum_365day",
+    z_cat = "mean",
+    x_range=x_fixed_mat[,"dsldd_int"],
+    x_raw_range = x_fixed_raw_range,
+    pred = pred
   )
+}) %>% 
+  bind_rows()
+
+rpredfx_end <- Sys.time()
+message(
+  "[", Sys.time(), 
+  "] Fixed effect response predictions created in ", 
+  round(difftime(rpredfx_end, rpredfx_start, units = "mins"), 2),
+  " minutes"
+)
 
 
 # Predicted responses (summary; min,med,max CSI)  ------------------------------
+
+# Combine random and fixed effect predictions
+response_pred_raw <- response_pred_raw_random %>% 
+  bind_rows(response_pred_raw_fixed)
 
 # Estimate median and 95% Credible intervals for each response prediction
 message("[", Sys.time(), "] Summarizing response predictions...")
@@ -598,7 +689,7 @@ response_pred <- response_pred_raw %>%
     pred_up = quantile(pred, probs = ci_max, na.rm = TRUE),
     .groups = "drop"
   )
- 
+
 message("[", Sys.time(), "] Response predictions summarized") 
 
 
@@ -641,7 +732,7 @@ prop_change <- response_pred_raw %>%
   mutate(
     prop_change = log(exp(max)/exp(min)),
     diff = exp(max)-exp(min)
-    ) %>% 
+  ) %>% 
   
   # Summarize with 95% credible intervals
   select(-iter,-min,-max) %>% 
@@ -669,10 +760,9 @@ prop_change <- response_pred_raw %>%
       diff_lo*diff_up >0 ~ F,
       T ~ T
     )
-    )
+  )
 
 message("[", Sys.time(), "] Proportion change and difference estimated") 
-  
 
 
 # Exporting  ===================================================================
@@ -711,13 +801,13 @@ name_prefix <- c(
 )
 
 lapply(seq_along(out_data), function(x) {
-
+  
   file_name <- file.path(export_dir,paste0(name_prefix[x],master_name))
   saveRDS(out_data[[x]],file_name)
   
   message("[", Sys.time(), "] ", file_name, "exported")
-  }
-  )
+}
+)
 message("[", Sys.time(), "] Exports finished")
 
 
