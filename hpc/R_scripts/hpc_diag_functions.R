@@ -10,14 +10,14 @@ tweedie_diagnostics <- function(
     ppc_groups = NULL
 ) {
   
-
+  
   # Packages  ------------------------------------------------------------------
   
   requireNamespace("ggplot2")
   requireNamespace("bayesplot")
   set.seed(seed)
   
-
+  
   # Helpers  -------------------------------------------------------------------
   
   # extract posterior draws from rstan OR cmdstanr
@@ -70,7 +70,100 @@ tweedie_diagnostics <- function(
     out
   }
   
-
+  # Observed vs posterior predictive quantiles
+  
+  calculate_quantile_ppc <- function(
+    y,
+    y_rep,
+    probs = seq(0.05, 0.95, by = 0.05),
+    interval = 0.90
+  ) {
+    
+    observed_quantiles <- quantile(
+      y,
+      probs = probs,
+      type = 8,
+      names = FALSE
+    )
+    
+    replicated_quantiles <- t(vapply(
+      seq_len(nrow(y_rep)),
+      function(i) {
+        quantile(
+          y_rep[i, ],
+          probs = probs,
+          type = 8,
+          names = FALSE
+        )
+      },
+      numeric(length(probs))
+    ))
+    
+    alpha <- (1 - interval) / 2
+    
+    quantile_summary <- data.frame(
+      probability = probs,
+      observed = observed_quantiles,
+      predicted = apply(replicated_quantiles, 2, median),
+      lower = apply(
+        replicated_quantiles,
+        2,
+        quantile,
+        probs = alpha
+      ),
+      upper = apply(
+        replicated_quantiles,
+        2,
+        quantile,
+        probs = 1 - alpha
+      ),
+      bayesian_p = colMeans(
+        sweep(
+          replicated_quantiles,
+          2,
+          observed_quantiles,
+          FUN = ">="
+        )
+      )
+    )
+    
+    quantile_plot <- ggplot2::ggplot(
+      quantile_summary,
+      ggplot2::aes(
+        x = observed,
+        y = predicted,
+        group = 1
+      )
+    ) +
+      ggplot2::geom_ribbon(
+        ggplot2::aes(
+          ymin = lower,
+          ymax = upper
+        ),
+        alpha = 0.20
+      ) +
+      ggplot2::geom_abline(
+        slope = 1,
+        intercept = 0,
+        linetype = "dashed"
+      ) +
+      ggplot2::geom_line() +
+      ggplot2::geom_point(size = 2) +
+      ggplot2::labs(
+        x = "Observed quantiles",
+        y = "Posterior predictive quantiles",
+        # title = "Observed vs posterior predictive quantiles"
+      ) +
+      ggplot2::theme_classic()
+    
+    list(
+      plot = quantile_plot,
+      summary = quantile_summary,
+      replicated = replicated_quantiles
+    )
+  }
+  
+  
   # Extract generated quantities -----------------------------------------------
   
   draws <- extract_draws(fit)
@@ -90,7 +183,7 @@ tweedie_diagnostics <- function(
   
   
   # Thin posterior draws if requested ------------------------------------------
-
+  
   n_total <- nrow(y_rep)
   
   if (ndraws < n_total) {
@@ -126,9 +219,17 @@ tweedie_diagnostics <- function(
     )
   }
   
-
+  
+  # Observed vs posterior predictive quantiles -------------------------------
+  
+  quantile_ppc <- calculate_quantile_ppc(
+    y = y,
+    y_rep = y_rep
+  )
+  
+  
   # Posterior predictive quantile/rank residuals  ------------------------------
-
+  
   # For each observation:
   #
   #   lower = P(Yrep < Y)
@@ -136,7 +237,7 @@ tweedie_diagnostics <- function(
   #
   # Randomization handles the point mass at zero.
   # Transform to standard normal scale.
-
+  
   lower <- numeric(N)
   upper <- numeric(N)
   
@@ -160,7 +261,7 @@ tweedie_diagnostics <- function(
   
   
   # Fitted values --------------------------------------------------------------
-
+  
   mu_draws <- get_array(draws, "mu")
   
   if (is.null(mu_draws)) {
@@ -178,7 +279,7 @@ tweedie_diagnostics <- function(
   
   
   # Raw residuals  -------------------------------------------------------------
-
+  
   if (!is.null(raw_resid)) {
     
     raw_residual <- apply(
@@ -308,7 +409,7 @@ tweedie_diagnostics <- function(
   
   
   # Observation-level diagnostic data frame  -----------------------------------
-
+  
   diagnostic_data <- data.frame(
     observation = seq_len(N),
     y = y,
@@ -328,9 +429,9 @@ tweedie_diagnostics <- function(
       p_zero
   }
   
-
+  
   # Posterior predictive summary statistics
-
+  
   observed_stats <- c(
     mean = mean(y),
     median = median(y),
@@ -358,9 +459,9 @@ tweedie_diagnostics <- function(
     maximum = apply(y_rep, 1, max)
   )
   
-
+  
   # Bayesian posterior predictive p-values  ------------------------------------
-
+  
   bayesian_p <- sapply(
     names(observed_stats),
     function(stat) {
@@ -424,7 +525,7 @@ tweedie_diagnostics <- function(
   
   
   # Overall PPC plots  ---------------------------------------------------------
-
+  
   # Sample posterior predictive draws for visualization
   n_plot <- min(100, nrow(y_rep))
   
@@ -444,7 +545,7 @@ tweedie_diagnostics <- function(
     yrep = plot_draws
   ) +
     ggplot2::labs(
-      title = "Posterior predictive distribution",
+      # title = "Posterior predictive distribution",
       x = "Response",
       y = "Density"
     )
@@ -456,7 +557,7 @@ tweedie_diagnostics <- function(
     yrep = plot_draws
   ) +
     ggplot2::labs(
-      title = "Posterior predictive ECDF",
+      # title = "Posterior predictive ECDF",
       x = "Response",
       y = "Cumulative probability"
     )
@@ -470,7 +571,7 @@ tweedie_diagnostics <- function(
     stat = "mean"
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: mean",
+      # title = "Posterior predictive check: mean",
       x = "Mean"
     )
   
@@ -481,8 +582,28 @@ tweedie_diagnostics <- function(
     stat = function(x) mean(x == 0)
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: zero proportion",
+      # title = "Posterior predictive check: zero proportion",
       x = "Proportion of zeros"
+    )
+  
+  ppc_median_plot <- bayesplot::ppc_stat(
+    y = y,
+    yrep = plot_draws,
+    stat = median
+  ) +
+    ggplot2::labs(
+      # title = "Posterior predictive check: variance",
+      x = "Median"
+    )
+  
+  ppc_sd_plot <- bayesplot::ppc_stat(
+    y = y,
+    yrep = plot_draws,
+    stat = sd
+  ) +
+    ggplot2::labs(
+      # title = "Posterior predictive check: variance",
+      x = "SD"
     )
   
   
@@ -492,7 +613,7 @@ tweedie_diagnostics <- function(
     stat = var
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: variance",
+      # title = "Posterior predictive check: variance",
       x = "Variance"
     )
   
@@ -503,13 +624,13 @@ tweedie_diagnostics <- function(
     stat = max
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: maximum",
+      # title = "Posterior predictive check: maximum",
       x = "Maximum"
     )
   
-
+  
   # RQR QQ plot  ---------------------------------------------------------------
-
+  
   qq_data <- data.frame(
     rq_residual = rq_residual
   )
@@ -521,13 +642,13 @@ tweedie_diagnostics <- function(
     ggplot2::stat_qq() +
     ggplot2::stat_qq_line() +
     ggplot2::labs(
-      title = "Posterior predictive quantile residuals",
+      # title = "Posterior predictive quantile residuals",
       x = "Theoretical quantiles",
       y = "Posterior predictive quantile residuals"
     ) +
     ggplot2::theme_classic()
   
-
+  
   # RQR vs fitted  -------------------------------------------------------------
   
   rqr_vs_fitted <- ggplot2::ggplot(
@@ -549,7 +670,7 @@ tweedie_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Quantile residuals vs fitted values",
+      # title = "Quantile residuals vs fitted values",
       x = "Fitted value",
       y = "Quantile residual"
     ) +
@@ -557,7 +678,7 @@ tweedie_diagnostics <- function(
   
   
   # Pearson residual vs fitted  ------------------------------------------------
-
+  
   pearson_vs_fitted <- NULL
   
   if (!is.null(pearson_residual)) {
@@ -581,7 +702,7 @@ tweedie_diagnostics <- function(
         se = TRUE
       ) +
       ggplot2::labs(
-        title = "Pearson residuals vs fitted values",
+        # title = "Pearson residuals vs fitted values",
         x = "Fitted value",
         y = "Pearson residual"
       ) +
@@ -610,7 +731,7 @@ tweedie_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Raw residuals vs fitted values",
+      # title = "Raw residuals vs fitted values",
       x = "Fitted value",
       y = "Raw residual"
     ) +
@@ -638,7 +759,7 @@ tweedie_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Quantile residuals vs observation order",
+      # title = "Quantile residuals vs observation order",
       x = "Observation",
       y = "Quantile residual"
     ) +
@@ -668,7 +789,7 @@ tweedie_diagnostics <- function(
         se = TRUE
       ) +
       ggplot2::labs(
-        title = "Observed zeros vs predicted zero probability",
+        # title = "Observed zeros vs predicted zero probability",
         x = "Predicted probability of zero",
         y = "Observed zero"
       ) +
@@ -763,7 +884,7 @@ tweedie_diagnostics <- function(
     ggplot2::labs(
       x = "Posterior predictive mean",
       y = "Observed mean",
-      title = "Region × year posterior predictive check"
+      # title = "Region × year posterior predictive check"
     ) +
     ggplot2::theme_classic()
   
@@ -790,13 +911,13 @@ tweedie_diagnostics <- function(
     ggplot2::labs(
       x = "Posterior predictive zero proportion",
       y = "Observed zero proportion",
-      title = "Region × year zero-inflation check"
+      # title = "Region × year zero-inflation check"
     ) +
     ggplot2::theme_classic()
   
   
   # Return a single diagnostic object  -----------------------------------------
-
+  
   diagnostics <- list(
     
     # Observation-level diagnostics
@@ -809,14 +930,18 @@ tweedie_diagnostics <- function(
     ppc = list(
       observed = observed_stats,
       replicated = replicated_stats,
-      summary = ppc_summary
+      summary = ppc_summary,
+      quantiles = list(
+        summary = quantile_ppc$summary,
+        replicated = quantile_ppc$replicated
+      )
     ),
     
     # Group posterior predictive summary statistics
     group_ppc = list(
       summary = group_diagnostics
-      ),
-      
+    ),
+    
     # Bayesian p-values
     bayesian_p = bayesian_p,
     bayesian_p_two_sided =
@@ -845,9 +970,12 @@ tweedie_diagnostics <- function(
       ppc_density = ppc_density,
       ppc_ecdf = ppc_ecdf,
       ppc_mean = ppc_stat_plot,
+      ppc_median = ppc_median_plot,
       ppc_zero = ppc_zero_plot,
+      ppc_variance = ppc_sd_plot,
       ppc_variance = ppc_variance_plot,
-      ppc_max = ppc_max_plot
+      ppc_max = ppc_max_plot,
+      ppc_quantiles = quantile_ppc$plot
     ),
     
     # Settings
@@ -1076,6 +1204,100 @@ hurdle_diagnostics <- function(
       summary = summary,
       bayesian_p = bayesian_p,
       bayesian_p_two_sided = bayesian_p_two_sided
+    )
+  }
+  
+  
+  # Observed vs posterior predictive quantiles
+  
+  calculate_quantile_ppc <- function(
+    y,
+    y_rep,
+    probs = seq(0.05, 0.95, by = 0.05),
+    interval = 0.90
+  ) {
+    
+    observed_quantiles <- quantile(
+      y,
+      probs = probs,
+      type = 8,
+      names = FALSE
+    )
+    
+    replicated_quantiles <- t(vapply(
+      seq_len(nrow(y_rep)),
+      function(i) {
+        quantile(
+          y_rep[i, ],
+          probs = probs,
+          type = 8,
+          names = FALSE
+        )
+      },
+      numeric(length(probs))
+    ))
+    
+    alpha <- (1 - interval) / 2
+    
+    quantile_summary <- data.frame(
+      probability = probs,
+      observed = observed_quantiles,
+      predicted = apply(replicated_quantiles, 2, median),
+      lower = apply(
+        replicated_quantiles,
+        2,
+        quantile,
+        probs = alpha
+      ),
+      upper = apply(
+        replicated_quantiles,
+        2,
+        quantile,
+        probs = 1 - alpha
+      ),
+      bayesian_p = colMeans(
+        sweep(
+          replicated_quantiles,
+          2,
+          observed_quantiles,
+          FUN = ">="
+        )
+      )
+    )
+    
+    quantile_plot <- ggplot2::ggplot(
+      quantile_summary,
+      ggplot2::aes(
+        x = observed,
+        y = predicted,
+        group = 1
+      )
+    ) +
+      ggplot2::geom_ribbon(
+        ggplot2::aes(
+          ymin = lower,
+          ymax = upper
+        ),
+        alpha = 0.20
+      ) +
+      ggplot2::geom_abline(
+        slope = 1,
+        intercept = 0,
+        linetype = "dashed"
+      ) +
+      ggplot2::geom_line() +
+      ggplot2::geom_point(size = 2) +
+      ggplot2::labs(
+        x = "Observed quantiles",
+        y = "Posterior predictive quantiles",
+        # title = "Observed vs posterior predictive quantiles"
+      ) +
+      ggplot2::theme_classic()
+    
+    list(
+      plot = quantile_plot,
+      summary = quantile_summary,
+      replicated = replicated_quantiles
     )
   }
   
@@ -1446,6 +1668,25 @@ hurdle_diagnostics <- function(
   }
   
   
+  # Observed vs posterior predictive quantiles -------------------------------
+  
+  quantile_ppc <- calculate_quantile_ppc(
+    y = y,
+    y_rep = y_rep
+  )
+  
+  positive_quantile_ppc <- NULL
+  
+  if (length(positive_idx) > 0) {
+    
+    positive_quantile_ppc <- calculate_quantile_ppc(
+      y = y[positive_idx],
+      y_rep = gamma_rep
+    )
+    
+  }
+  
+  
   # Hurdle component diagnostics ----------------------------------------------
   
   observed_zero <- as.numeric(y == 0)
@@ -1499,7 +1740,7 @@ hurdle_diagnostics <- function(
     yrep = plot_draws
   ) +
     ggplot2::labs(
-      title = "Posterior predictive distribution",
+      # title = "Posterior predictive distribution",
       x = "Response",
       y = "Density"
     )
@@ -1512,7 +1753,7 @@ hurdle_diagnostics <- function(
     yrep = plot_draws
   ) +
     ggplot2::labs(
-      title = "Posterior predictive ECDF",
+      # title = "Posterior predictive ECDF",
       x = "Response",
       y = "Cumulative probability"
     )
@@ -1526,7 +1767,7 @@ hurdle_diagnostics <- function(
     stat = "mean"
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: mean",
+      # title = "Posterior predictive check: mean",
       x = "Mean"
     )
   
@@ -1539,11 +1780,29 @@ hurdle_diagnostics <- function(
     stat = function(x) mean(x == 0)
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: zero proportion",
+      # title = "Posterior predictive check: zero proportion",
       x = "Proportion of zeros"
     )
   
+  ppc_median_plot <- bayesplot::ppc_stat(
+    y = y,
+    yrep = plot_draws,
+    stat = median
+  ) +
+    ggplot2::labs(
+      # title = "Posterior predictive check: variance",
+      x = "Median"
+    )
   
+  ppc_sd_plot <- bayesplot::ppc_stat(
+    y = y,
+    yrep = plot_draws,
+    stat = sd
+  ) +
+    ggplot2::labs(
+      # title = "Posterior predictive check: variance",
+      x = "SD"
+    )
   # Overall variance PPC
   
   ppc_variance_plot <- bayesplot::ppc_stat(
@@ -1552,7 +1811,7 @@ hurdle_diagnostics <- function(
     stat = var
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: variance",
+      # title = "Posterior predictive check: variance",
       x = "Variance"
     )
   
@@ -1565,7 +1824,7 @@ hurdle_diagnostics <- function(
     stat = max
   ) +
     ggplot2::labs(
-      title = "Posterior predictive check: maximum",
+      # title = "Posterior predictive check: maximum",
       x = "Maximum"
     )
   
@@ -1590,7 +1849,7 @@ hurdle_diagnostics <- function(
         yrep = positive_plot_draws
       ) +
       ggplot2::labs(
-        title = "Conditional Gamma posterior predictive distribution",
+        # title = "Conditional Gamma posterior predictive distribution",
         x = "Positive response",
         y = "Density"
       )
@@ -1601,7 +1860,7 @@ hurdle_diagnostics <- function(
         yrep = positive_plot_draws
       ) +
       ggplot2::labs(
-        title = "Conditional Gamma posterior predictive ECDF",
+        # title = "Conditional Gamma posterior predictive ECDF",
         x = "Positive response",
         y = "Cumulative probability"
       )
@@ -1612,7 +1871,7 @@ hurdle_diagnostics <- function(
       stat = "mean"
     ) +
       ggplot2::labs(
-        title = "Conditional Gamma posterior predictive check: mean",
+        # title = "Conditional Gamma posterior predictive check: mean",
         x = "Positive-response mean"
       )
   }
@@ -1631,7 +1890,7 @@ hurdle_diagnostics <- function(
     ggplot2::stat_qq() +
     ggplot2::stat_qq_line() +
     ggplot2::labs(
-      title = "Posterior predictive quantile residuals",
+      # title = "Posterior predictive quantile residuals",
       x = "Theoretical quantiles",
       y = "Posterior predictive quantile residuals"
     ) +
@@ -1657,7 +1916,7 @@ hurdle_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Quantile residuals vs fitted values",
+      # title = "Quantile residuals vs fitted values",
       x = "Unconditional fitted value",
       y = "Quantile residual"
     ) +
@@ -1683,7 +1942,7 @@ hurdle_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Hurdle Pearson residuals vs predicted zero probability",
+      # title = "Hurdle Pearson residuals vs predicted zero probability",
       x = "Predicted probability of zero",
       y = "Hurdle Pearson residual"
     ) +
@@ -1717,7 +1976,7 @@ hurdle_diagnostics <- function(
         se = TRUE
       ) +
       ggplot2::labs(
-        title = "Gamma Pearson residuals vs conditional fitted values",
+        # title = "Gamma Pearson residuals vs conditional fitted values",
         x = "Conditional Gamma mean",
         y = "Gamma Pearson residual"
       ) +
@@ -1744,7 +2003,7 @@ hurdle_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Raw residuals vs fitted values",
+      # title = "Raw residuals vs fitted values",
       x = "Unconditional fitted value",
       y = "Raw residual"
     ) +
@@ -1770,7 +2029,7 @@ hurdle_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Quantile residuals vs observation order",
+      # title = "Quantile residuals vs observation order",
       x = "Observation",
       y = "Quantile residual"
     ) +
@@ -1796,7 +2055,7 @@ hurdle_diagnostics <- function(
       se = TRUE
     ) +
     ggplot2::labs(
-      title = "Observed zeros vs predicted zero probability",
+      # title = "Observed zeros vs predicted zero probability",
       x = "Predicted probability of zero",
       y = "Observed zero"
     ) +
@@ -1850,12 +2109,12 @@ hurdle_diagnostics <- function(
       )
       
       # Positive-response component
+      fitted_gamma_group <- rowMeans(
+        mu_draws[, idx, drop = FALSE]
+      )
       
       if (length(positive_group_idx) > 0) {
         
-        fitted_gamma_group <- rowMeans(
-          mu_draws[, idx, drop = FALSE]
-        )
         
         positive_obs <- y_obs[positive_group_idx]
         
@@ -1992,7 +2251,7 @@ hurdle_diagnostics <- function(
     ggplot2::labs(
       x = "Posterior predictive mean",
       y = "Observed mean",
-      title = "Region × year posterior predictive check"
+      # title = "Region × year posterior predictive check"
     ) +
     ggplot2::theme_classic()
   
@@ -2022,7 +2281,7 @@ hurdle_diagnostics <- function(
     ggplot2::labs(
       x = "Posterior predictive zero proportion",
       y = "Observed zero proportion",
-      title = "Region × year hurdle component check"
+      # title = "Region × year hurdle component check"
     ) +
     ggplot2::theme_classic()
   
@@ -2058,7 +2317,7 @@ hurdle_diagnostics <- function(
       ggplot2::labs(
         x = "Posterior predictive positive mean",
         y = "Observed positive mean",
-        title = "Region × year conditional Gamma check"
+        # title = "Region × year conditional Gamma check"
       ) +
       ggplot2::theme_classic()
   }
@@ -2088,7 +2347,11 @@ hurdle_diagnostics <- function(
       
       replicated = replicated_stats,
       
-      summary = overall_ppc$summary
+      summary = overall_ppc$summary,
+      quantiles = list(
+        summary = quantile_ppc$summary,
+        replicated = quantile_ppc$replicated
+      )
     ),
     
     # Conditional positive-response PPC
@@ -2097,7 +2360,11 @@ hurdle_diagnostics <- function(
       list(
         observed = observed_positive_stats,
         replicated = positive_replicated_stats,
-        summary = positive_ppc$summary
+        summary = positive_ppc$summary,
+        quantiles = list(
+          summary = positive_quantile_ppc$summary,
+          replicated = positive_quantile_ppc$replicated
+        )
       )
     } else {
       NULL
@@ -2192,13 +2459,21 @@ hurdle_diagnostics <- function(
       ppc_ecdf = ppc_ecdf,
       
       ppc_mean = ppc_stat_plot,
+      ppc_median = ppc_median_plot,
       ppc_zero = ppc_zero_plot,
+      ppc_sd = ppc_sd_plot,
       ppc_variance = ppc_variance_plot,
       ppc_max = ppc_max_plot,
       
       ppc_positive_density = ppc_positive_density,
       ppc_positive_ecdf = ppc_positive_ecdf,
-      ppc_positive_mean = ppc_positive_mean
+      ppc_positive_mean = ppc_positive_mean,
+      ppc_quantiles = quantile_ppc$plot,
+      ppc_positive_quantiles = if (!is.null(positive_quantile_ppc)) {
+        positive_quantile_ppc$plot
+      } else {
+        NULL
+      }
     ),
     
     # Settings
@@ -2213,4 +2488,3 @@ hurdle_diagnostics <- function(
   
   return(diagnostics)
 }
-
