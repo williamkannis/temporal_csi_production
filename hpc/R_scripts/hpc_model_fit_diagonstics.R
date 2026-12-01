@@ -17,6 +17,8 @@ rm(list = ls())
 message("[", Sys.time(), "] Loading packages...")
 
 library(cmdstanr)
+library(dplyr)
+library(ggplot2)
 
 source("hpc/R_scripts/hpc_diag_functions.R")
 
@@ -87,6 +89,18 @@ if (grepl("_M",out_file)) {
 }
 
 message("[", Sys.time(), "] Extracted model type: ", mod.type)
+
+
+### Create model indexing names  ###
+message("[", Sys.time(), "] Creating model indexing names...")
+
+sp <- stringr::str_split_fixed(mods, "_", n = 2)[1]
+response <- stringr::str_split_fixed(mods, "_", n = 2)[2]
+
+message(
+  "[", Sys.time(), 
+  "] Indices for species: ", sp, " and response: ", response, " created"
+)
 
 
 # Tweedie model fit diagnostics  =======================================================
@@ -169,10 +183,10 @@ if (mod.type == "hurdle") {
   
   diag <- hurdle_diagnostics(
     fit = out,
-    y = data_list$all_production_mean$y,
-    st = data_list$all_production_mean$st,
-    yr = data_list$all_production_mean$yr,
-    rg = data_list$all_production_mean$rg
+    y = data_list$y,
+    st = data_list$st,
+    yr = data_list$yr,
+    rg = data_list$rg
   )
   
   message("[", Sys.time(), "] Model fit function ran successfully")
@@ -183,10 +197,101 @@ if (mod.type == "hurdle") {
 
 message("[", Sys.time(), "] Exporting model fit diagnostics...")
 
-diag_file <- paste0("diag_",mods,".rds")
-saveRDS(diag, file.path(diag_dir, diag_file))
+### Export PPC table  ###
+message("[", Sys.time(), "] Exporting ppc tables...")
 
-message("[", Sys.time(), "] ", diag_file, " exported")
+ppc <-diag$ppc$summary %>% 
+  mutate(
+    species = sp,
+    response = response
+  )
+
+write.csv(
+  ppc,
+  file.path(
+    diag_dir,
+    "tables",
+    paste0("ppc_",mods,".csv")
+  ),
+  row.names = F
+)
+
+message("[", Sys.time(), "] ppc tables exported")
+
+
+### Export hurdle diagnostics
+message("[", Sys.time(), "] Exporting hurdle diagnostics...")
+
+if (mod.type == "hurdle") {
+  
+  hurd <- diag$hurdle %>% as.data.frame() %>% 
+    mutate(
+      species = sp,
+      response = response
+    )
+  
+  write.csv(
+    hurd,
+    file.path(
+      diag_dir,
+      "tables",
+      paste0("hurdle_",mods,".csv")
+    ),
+    row.names = F
+  )
+  
+  message("[", Sys.time(), "] Hurdle diagnostics exported")
+  
+}else{
+  
+  message("[", Sys.time(), "] Tweedie model does not have hurdle diagnostics")
+  
+}
+
+
+### Export plots  ###
+message("[", Sys.time(), "] Exporting model fit plots...")
+
+plot_names <- c(
+  "ppc_density",
+  "rqr_qq",
+  "rqr_vs_fitted",
+  "group_mean",
+  "zero_probability",
+  "zero_probability_group"
+)
+
+if (mod.type == "hurdle") {
+  plot_names <- c(
+    plot_names,
+    "hurdle_residuals",
+    "gamma_residuals"
+  )
+  
+  message("[", Sys.time(), "] Additional hurdle plot names added")
+  
+} else{
+  message("[", Sys.time(), "] Tweedie mode does not have additional plots")
+}
+
+
+lapply(plot_names, function(x) {
+  
+  ggsave(
+    filename = file.path(
+      diag_dir,
+      "plots",
+      paste0(x,"_",mods,".png")
+      ),
+    plot = diag$plots[[x]],
+    width = 4,
+    height = 6,
+    dpi = 300
+  )
+  
+})
+
+message("[", Sys.time(), "] Plots exported")
 
 
 # End of script  ===============================================================
