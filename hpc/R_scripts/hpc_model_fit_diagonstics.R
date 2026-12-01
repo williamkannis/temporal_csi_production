@@ -254,12 +254,19 @@ message("[", Sys.time(), "] Exporting model fit plots...")
 
 plot_names <- c(
   "ppc_density",
+  "ppc_ecdf",
+  "ppc_median",
+  "ppc_sd",
+  "ppc_zero",
+  "ppc_max",
+  "ppc_quantiles",
   "rqr_qq",
   "rqr_vs_fitted",
   "group_mean",
   "zero_probability",
   "zero_probability_group"
 )
+
 
 if (mod.type == "hurdle") {
   plot_names <- c(
