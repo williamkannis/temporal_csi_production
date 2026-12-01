@@ -26,6 +26,7 @@ name_prefix <- c(
   "coef_theta",
   "predictions_theta",
   "predictions_response",
+  "predictions_annual_response",
   "predictions_prop_change"
 )
 
