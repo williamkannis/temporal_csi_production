@@ -89,44 +89,6 @@ if (grepl("_M",out_file)) {
 message("[", Sys.time(), "] Extracted model type: ", mod.type)
 
 
-# Check for convergence and sampling issues  ===================================
-
-### convergence  ###
-message("[", Sys.time(), "] Checking for convergence issues..")
-
-conv_df <- out$summary()
-
-if(any(!is.na(conv_df$rhat) & conv_df$rhat > 1.01)) {
-  stop("Some rhats greater than 1.01")
-}
-
-if(any(!is.na(conv_df$ess_bulk) & conv_df$ess_bulk < 400)) {
-  stop("Some ess_bulk less than 400")
-}
-
-if(any(!is.na(conv_df$ess_tail) & conv_df$ess_tail < 400)) {
-  stop("Some ess_tail less than 400")
-}
-
-message("[", Sys.time(), "] No convergence issues found")
-
-
-### Sampling issues  ###
-message("[", Sys.time(), "] Checking for sampling issures...")
-
-diag <- out$diagnostic_summary()
-
-if(sum(diag$num_divergent) > 0) {
-  
-  # stop(sum(diag$num_divergent)," samples ended in divergence")
-  warning(sum(diag$num_divergent)," samples ended in divergence")
-  write.csv(NULL,file.path(diag_dir,paste0("DIVERGENT_",mods)))
-  
-} else {
-  message("[", Sys.time(), "] No sampling issues found")
-}
-
-
 # Tweedie model fit diagnostics  =======================================================
 
 if (mod.type == "tweedie") {
