@@ -173,9 +173,41 @@ message("------------------------------------------------------------")
 message("[", Sys.time(), "] Checking convergence and sampling diagnostics...")
 
 # convergence
-conv <- out$summary(NULL, c("rhat", "ess_bulk"))
-high_rhat <- sum(conv$rhat > 1.1, na.rm = TRUE)
-low_ess   <- sum(conv$ess_bulk < 400, na.rm = TRUE)
+conv <- out$summary(NULL, c("rhat", "ess_bulk","ess_tail"))
+high_rhat <- sum(conv$rhat > 1.01, na.rm = TRUE)
+low_ess_bulk   <- sum(conv$ess_bulk < 400, na.rm = TRUE)
+low_ess_tail   <- sum(conv$ess_tail < 400, na.rm = TRUE)
+
+conv_issues <- high_rhat + low_ess_bulk + low_ess_tail
+
+diag_tag <- NULL
+if (conv_issues != 0) {
+  max_rhat <- max(conv$rhat, na.rm = T)
+  min_bulk <- min(conv$ess_bulk, na.rm = T)
+  min_tail <- min(conv$ess_tail, na.rm = T)
+  
+  rhat_vars <- conv$variable[!is.na(conv$rhat) & conv$rhat > 1.01]
+  bulk_vars <- conv$variable[!is.na(conv$ess_bulk) & conv$ess_bulk < 400]
+  tail_vars <- conv$variable[!is.na(conv$ess_tail) & conv$ess_tail < 400]
+  
+  message("============================================================")
+  message("WARNING")
+  message("Convergence issues dectected:")
+  message("  Rhat > 1.01: ", high_rhat)
+  message("  Max Rhat: ", max_rhat)
+  message("  Bulk ESS < 400: ", low_ess_bulk)
+  message("  Min Bulk ESS: ", min_bulk)
+  message("  Tail ESS < 400: ", low_ess_tail)
+  message("  Min Tail ESS: ", min_tail)
+  message("============================================================")
+  
+  message("High rhat varibles: ", rhat_vars)
+  message("High ess_bulk varibles: ", bulk_vars)
+  message("High ess_tail varibles: ", tail_vars)
+  
+  diag_tag <- "_NOCONVERG"
+  # stop("convergence issues detected. Model outputs will not be saved")
+}
 
 # sampling
 diag <- out$diagnostic_summary()
@@ -183,25 +215,29 @@ div <- sum(diag$num_divergent)
 tree <- sum(diag$num_max_treedepth)
 
 # combined issues
-issues <- div + high_rhat + low_ess
+samp_issues <- div
 
-if (issues == 0) {
+if (samp_issues == 0) {
   message("============================================================")
   message("No issues dectected:")
-  message("  Rhat > 1.1: ", high_rhat)
-  message( "Bulk ESS < 400: ", low_ess)
+  message("  Rhat > 1.01: ", high_rhat)
+  message("  Bulk ESS < 400: ", low_ess_bulk)
+  message("  Tail ESS < 400: ", low_ess_tail)
   message("  Divergent transitions: ", div)
-  message(" Max tree depth exceeded: ", tree)
+  message("  Max tree depth exceeded: ", tree)
   message("============================================================")
 } else {
   message("============================================================")
   message("WARNING")
-  message("Issues detected:")
+  message(" Sampling issues detected:")
   message("  Rhat > 1.1: ", high_rhat)
+  message("  Bulk ESS < 400: ", low_ess_bulk)
+  message("  Tail ESS < 400: ", low_ess_tail)
   message("  Divergent transitions: ", div)
   message("  Max tree depth exceeded: ", tree)
   message("============================================================")
 }
+
 
 # Export  ----------------------------------------------------------------------
 
@@ -212,14 +248,14 @@ if(grepl("tweedie",mod_name)) {
     gsub("hpc/data",out_dir,x=_) |>
     gsub(
       "_input_data",
-      paste0("_stan_out_M",M),
+      paste0("_stan_out_M",M,diag_tag),
       x=_)
 } else {
   out_name <-  file_name |>
     gsub("hpc/data",out_dir,x=_) |>
     gsub(
       "_input_data",
-      "_stan_out",
+      paste0("_stan_out",diag_tag),
       x=_)
 }
 
