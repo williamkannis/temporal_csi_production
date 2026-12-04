@@ -40,8 +40,8 @@ file_list <- lapply(name_prefix, function(x) {
   message("[", Sys.time(), "] ",length(files), " files names for ", x, " found")
   
   files
-
-  })
+  
+})
 names(file_list) <- name_prefix
 
 
@@ -63,9 +63,9 @@ data_list <- lapply(file_list, function(x) {
     message("[", Sys.time(), "] ", y, " loaded")
     
     df
-    }) %>% 
+  }) %>% 
     bind_rows()
-
+  
 })
 
 
@@ -98,5 +98,4 @@ message("============================================================")
 message("Finished .R run")
 message("End time: ", Sys.time())
 message("============================================================")
-
 
