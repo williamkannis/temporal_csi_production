@@ -236,6 +236,8 @@ if (samp_issues == 0) {
   message("  Divergent transitions: ", div)
   message("  Max tree depth exceeded: ", tree)
   message("============================================================")
+  
+  diag_tag <- "_DIVERGENT"
 }
 
 
