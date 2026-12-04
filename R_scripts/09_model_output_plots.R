@@ -1,6 +1,6 @@
 
 # House keeping  ---------------------------------------------------------------
-rm(lisst = ls())
+rm(list = ls())
 
 # Packages
 library(dplyr)
@@ -17,6 +17,7 @@ coef_df <- out_list$coef_gamma
 theta <- out_list$coef_theta
 predictions_theta <- out_list$predictions_theta
 pred_response <- out_list$predictions_response
+pred_annual <- out_list$predictions_annual_response
 pred_prop_change <-out_list$predictions_prop_change
 
 
@@ -194,9 +195,9 @@ lapply(responses, function(r) {
         levels= rev(
           c(
             "depth",
-            "dsldd_int",
             "plt_cov_int",
             "peri_vol_int",
+            "dsldd_int",
             "wet_sum_365day",
             "pisc_index"
           )
@@ -459,47 +460,45 @@ plotter <- function(species,response,z,x) {
   name <- paste(species,response,z,x,sep="_")
   theta_plots[[name]]
 }
-plotter("LUCGOO","production_mean","wet_sum_365day","dsldd_int")
-
-p <-list(
-  plotter("all","interval_density","wet_sum_365day","depth"),
-  plotter("all","interval_biomass_mean","wet_sum_365day","depth"),
-  plotter("all","production_mean","wet_sum_365day","depth"),
-  NULL,
-  plotter("all","interval_density","pisc_index","plt_cov_int"),
-  plotter("all","interval_biomass_mean","pisc_index","plt_cov_int"),
-  plotter("all","production_mean","pisc_index","plt_cov_int"),
-  plotter("all","ptob","wet_sum_365day","plt_cov_int")#,
-  # plotter("all","interval_density","wet_sum_365day","dsldd_int"),
-  # plotter("all","interval_biomass_mean","wet_sum_365day","dsldd_int"),
-  # plotter("all","production_mean","wet_sum_365day","dsldd_int"),
-  # plotter("all","ptob","wet_sum_365day","dsldd_int")
-  
-)
-
-a <-cowplot::plot_grid(
-  plotlist = p,
-  ncol = 4,
-  nrow = 3,
-  align = "hv",
-  axis = "none",
-  byrow = TRUE
-)
-
-ggsave(
-  file.path(
-    plot_dir,
-    "csi_plot",
-    "csi_plot_all.png"
-  ),
-  dpi = 600,
-  height = 8,
-  width = 16
-)
+# plotter("LUCGOO","production_mean","wet_sum_365day","dsldd_int")
+# 
+# p <-list(
+#   plotter("all","interval_density","wet_sum_365day","depth"),
+#   plotter("all","interval_biomass_mean","wet_sum_365day","depth"),
+#   plotter("all","production_mean","wet_sum_365day","depth"),
+#   NULL,
+#   plotter("all","interval_density","pisc_index","plt_cov_int"),
+#   plotter("all","interval_biomass_mean","pisc_index","plt_cov_int"),
+#   plotter("all","production_mean","pisc_index","plt_cov_int"),
+#   plotter("all","ptob","wet_sum_365day","plt_cov_int")#,
+#   # plotter("all","interval_density","wet_sum_365day","dsldd_int"),
+#   # plotter("all","interval_biomass_mean","wet_sum_365day","dsldd_int"),
+#   # plotter("all","production_mean","wet_sum_365day","dsldd_int"),
+#   # plotter("all","ptob","wet_sum_365day","dsldd_int")
+#   
+# )
+# 
+# a <-cowplot::plot_grid(
+#   plotlist = p,
+#   ncol = 4,
+#   nrow = 3,
+#   align = "hv",
+#   axis = "none",
+#   byrow = TRUE
+# )
+# 
+# ggsave(
+#   file.path(
+#     plot_dir,
+#     "csi_plot",
+#     "csi_plot_all.png"
+#   ),
+#   dpi = 600,
+#   height = 8,
+#   width = 16
+# )
 
 # First level plot with CSI  ---------------------------------------------------
-
-## THINK IF YOU WANT ON LOG SCALE
 
 # Extract drivers with at least one credible CSI
 # Remove non-significance CSIs
@@ -528,7 +527,7 @@ mean_pred_df <- pred_response %>%
     by = join_by(species, response, x_var)
   )
 
-# Cmobine genral and CSI effects
+# Combine general and CSI effects
 pred_df <- mean_pred_df %>% 
   bind_rows(csi_pred_df)
 
@@ -643,7 +642,7 @@ pred_plots <- lapply(1:nrow(response_cb), function(i){
   } else {
     plot <- plot + theme(axis.text.y  = element_text(size = 0))
   }
-  if(response == "ptob"){
+  if(response == "production_mean"){
     plot <- plot + theme(axis.text.x = element_text(size = 18))
   } else{
     plot <- plot + theme(axis.text.x  = element_text(size = 0))
@@ -668,20 +667,21 @@ names(pred_plots) <- paste(
 pred_order <- tidyr::crossing(
   resp = forcats::fct_inorder(
     c(
+      "ptob",
       "interval_mean_wt",
       "interval_density",
       "interval_biomass_mean",
-      "production_mean",
-      "ptob"
+      "production_mean"
+      
     )
     )
   ,
   pred = forcats::fct_inorder(
     c(
       "depth",
-      "dsldd_int",
       "plt_cov_int",
-      "peri_vol_int"
+      "peri_vol_int",
+      "dsldd_int"
     )
     )
 ) %>% 
@@ -730,6 +730,11 @@ lapply(species, function(s) {
 })
 
 
+# Annual prediction  -----------------------------------------------------------
+
+
+
+
 #  Production components  ------------------------------------------------------
 
 # Prepare prop change data for plots
@@ -768,8 +773,8 @@ prop_plot_df <-pred_prop_change %>%
       cat == "depth_max"         ~ 3,
       cat == "plt_cov_int_min"   ~ 6,
       cat == "plt_cov_int_max"   ~ 8,
-      cat == "dsldd_int_mean"    ~ 11,
-      cat == "peri_vol_int_mean" ~ 14,
+      cat == "peri_vol_int_mean"    ~ 11,
+      cat == "dsldd_int_mean" ~ 14,
       cat == "wet_sum_365day_mean" ~ 17,
       cat == "pisc_index_mean"   ~ 20
     ),
@@ -915,45 +920,70 @@ ggsave(
 # Species contribution plots  --------------------------------------------------
 
 
-plot_cats <- data.frame(
-  x_var = c("depth","depth","plt_cov_int","plt_cov_int",
-            "peri_vol_int","dsldd_int","dsldd_int"),
-  z_var = c("wet_sum_365day","wet_sum_365day","pisc_index", "pisc_index",
-            "pisc_index", "wet_sum_365day","wet_sum_365day"),
-  z_cat = c("min","max","min","max","mean","min","max")
-)
-
-plot_cats <- data.frame(
-  x_var = c("depth","depth","plt_cov_int","plt_cov_int",
-            "peri_vol_int","dsldd_int"),
-  z_var = c("wet_sum_365day","wet_sum_365day","pisc_index", "pisc_index",
-            "pisc_index", "wet_sum_365day"),
-  z_cat = c("min","max","min","max","mean","mean")
-)
+# plot_cats <- data.frame(
+#   x_var = c("depth","depth","plt_cov_int","plt_cov_int",
+#             "peri_vol_int","dsldd_int",
+#             "wet_sum_365day", "pisc_index"),
+#   z_var = c("wet_sum_365day","wet_sum_365day","pisc_index", "pisc_index",
+#             "pisc_index", "wet_sum_365day",
+#             "wet_sum_365day", "wet_sum_365day"),
+#   z_cat = c("min","max","min","max","mean","mean","mean","mean")
+# )
 
 plot_cats <- data.frame(
   x_var = c("depth","plt_cov_int",
-            "peri_vol_int","dsldd_int"),
+            "peri_vol_int","dsldd_int",
+            "wet_sum_365day", "pisc_index"),
   z_var = c("wet_sum_365day", "wet_sum_365day",
+            "wet_sum_365day", "wet_sum_365day",
             "wet_sum_365day", "wet_sum_365day"),
-  z_cat = c("mean","mean","mean","mean")
+  z_cat = c("mean","mean","mean","mean","mean","mean"),
+  x_name = c("Depth", "Plant cover", "Floating mat volume", "Log days since drying",
+             "Hydroperiod", "Predator abundance")
 )
 
 
-lapply(1:nrow(plot_cats),function(i){
+  
+sp_df <- predictions_theta %>% 
+  filter(
+    x_var == "int",
+    response == "production_mean",
+  ) %>% 
+  select(-x_var,-z_cat) %>% 
+  rename(
+    x_var = z_var,
+    x_range = z_range,
+    x_raw_range = z_raw_range
+  ) %>% 
+  mutate(
+    z_var = "wet_sum_365day",
+    z_cat = "mean"
+  ) %>% 
+  bind_rows(pred_response)
+
+total_df <- pred_response
+  
+
+
+sp_plot_list <- lapply(1:nrow(plot_cats),function(i){
   
   x <- plot_cats$x_var[i]
   z <- plot_cats$z_var[i]
   c <- plot_cats$z_cat[i]
+  x_name <- plot_cats$x_name[i]
   
-  plot_df <- pred_response %>% 
+  plot_df <- sp_df %>% 
     filter(
       response == "production_mean",
       z_var == z,
       z_cat == c,
-      x_var == x,
-      species != "all"
+      x_var == x
     )
+  
+  tot_df <- plot_df %>% 
+    filter(species == "all")
+  
+  plot_df <- plot_df %>% filter(species != "all")
   
   # if(x == "dsldd_int") {
   #   plot_df <- plot_df %>% 
@@ -974,35 +1004,118 @@ lapply(1:nrow(plot_cats),function(i){
       ), 
       position = "stack" 
     )+
-    labs(title = paste(x,z,c))
+    
+    
+    # geom_ribbon(
+    #   data = tot_df,
+    #   aes(
+    #     x = x_raw_range,
+    #     ymin = exp(pred_lo),
+    #     ymax = exp(pred_up)
+    #   ),
+    #   alpha=0.2,
+    #   # colour = "black",
+    #   fill = "black"
+    # )+
+    geom_smooth(
+      data=tot_df,
+      aes(
+        x = x_raw_range,
+        y= exp(pred_md),
+        
+      ),
+      colour = "black",
+      linewidth = 2,
+      se = F
+      )+
+    geom_smooth(
+      data=tot_df,
+      aes(
+        x = x_raw_range,
+        y= exp(pred_lo),
+
+      ),
+      colour = "black",
+      linetype = 2,
+      se = F
+    )+
+    geom_smooth(
+      data=tot_df,
+      aes(
+        x = x_raw_range,
+        y= exp(pred_up),
+
+      ),
+      colour = "black",
+      linetype = 2,
+      se = F
+    )+
+    
+    ylab(expression(Production~mg~m^{-2}~day^{-1}))+
+    xlab(x_name)+
+    theme_classic()+
+    theme(
+      legend.position="none",
+      axis.title.x = element_text(size = 24),
+      axis.text.x = element_text(size = 18),
+      axis.text.y = element_text(size = 18),
+      panel.border =  element_rect(color = "black", fill = NA, size = 1),
+    )
   
+  # if (x %in% c("depth","wet_sum_365day")) {
+  #   p <- p + theme(axis.title.y = element_text(size = 18,angle = 90))
+  # } else{
+  #   p <- p + theme(axis.title.y = element_blank())
+  # }
   
+  if (!x %in% c("wet_sum_365day","pisc_index")) {
+    p <- p + theme(axis.title.y = element_text(size = 24,angle = 90))
+  } else{
+    p <- p + theme(axis.title.y = element_blank())
+  }
+
 })
 
-# Annual predictors
-annual_df <- predictions_theta %>% 
-  filter(
-    x_var == "int",
-    response == "production_mean",
-    species != "all",
-    # z_var == "pisc_index"
-    z_var == "wet_sum_365day"
-  )
+# sp_plot <- cowplot::plot_grid(
+#   plotlist = sp_plot_list,
+#   ncol = 4,
+#   nrow = 2,
+#   align = "hv",
+#   axis = "none",
+#   byrow = TRUE
+# )
+
+# ggsave(
+#   file.path(
+#     plot_dir,
+#     "sp_plot",
+#     "_sp_plot.png"
+#   ),
+#   sp_plot,
+#   dpi = 600,
+#   height = 8,
+#   width = 16
+# )
+
+sp_plot_long <- cowplot::plot_grid(
+  plotlist = c(sp_plot_list,list(NULL,NULL)),
+  ncol = 2,
+  nrow = 4,
+  align = "hv",
+  axis = "none",
+  byrow = F
+);sp_plot_long
 
 
 
-ggplot() +
-  
-  # Postive stacked bars
-  geom_col(
-    data = annual_df, 
-    aes(
-      x = z_raw_range, 
-      y = exp(pred_md), 
-      fill = species
-    ), 
-    position = "stack" 
-  )
-
-
-
+ggsave(
+  file.path(
+    plot_dir,
+    "sp_plot",
+    "_sp_plot_long.png"
+  ),
+  sp_plot_long,
+  dpi = 600,
+  height = 16,
+  width = 12
+)
