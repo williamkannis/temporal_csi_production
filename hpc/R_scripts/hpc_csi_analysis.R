@@ -54,13 +54,13 @@ if(!mod_arg %in% c(
   "interval_biomass_mean",
   "production_mean",
   "ptob"
-  )
-  ) {
+)
+) {
   stop(
     "mod argument must be 'interval_density', 'interval_mean_wt', ",
     "'interval_mean_length' 'interval_biomass_mean', 'production_mean', ", 
     "or 'ptob'"
-    )
+  )
 }
 message("[", Sys.time(), "] Model arguement: ",mod_arg," extracted")
 
@@ -85,14 +85,14 @@ message("[", Sys.time(), "] Data loaded")
 
 message(
   "[", Sys.time(), "] Selecting model type based on response arg: ", mod_arg
-  )
+)
 if(mod_arg %in% c(
   # "sample_den", 
   "interval_density",
   # "biomass_mean",
   "interval_biomass_mean",
   "production_mean"
-  )) {
+)) {
   mod_name <- "tweedie_mvn_regyear_effects.stan" 
 }
 
@@ -100,7 +100,7 @@ if(mod_arg %in% c(
   "ptob",
   "interval_mean_wt", 
   "interval_mean_length"
-  )){
+)){
   mod_name <- "hurdle_mvn_regyear_effects.stan"
 }
 message("[", Sys.time(), "] ",mod_name," selected")
@@ -135,7 +135,7 @@ message("[", Sys.time(), "] Stan model ready")
 
 # Run model
 n_iter <- 2000
-n_warm <- 1000
+n_warm <- 2000
 chains <- 4
 
 message("------------------------------------------------------------")
@@ -205,6 +205,7 @@ if (conv_issues != 0) {
   message("High ess_bulk varibles: ", bulk_vars)
   message("High ess_tail varibles: ", tail_vars)
   
+  
   diag_tag <- "_NOCONVERG"
   # stop("convergence issues detected. Model outputs will not be saved")
 }
@@ -272,4 +273,3 @@ message("============================================================")
 message("Finished hpc_csi_analysis.R run")
 message("End time: ", Sys.time())
 message("============================================================")
-
