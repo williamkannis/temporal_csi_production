@@ -138,8 +138,28 @@ year_prod <- prod_for %>%
 
 sp <- unique(prod_for$species)
 sp <- sp[order(sp)]
-sp_colors <- 
-  c("black","#b5a331","#339d38","#c26a77","#8c6d3f","#2f2585","#2b695c")
+# sp_colors <- 
+#   c("black","#b5a331","#339d38","#c26a77","#8c6d3f","#2f2585","#2b695c")
+
+# Source - https://stackoverflow.com/a/8197703
+# Posted by John Colby, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-11-25, License - CC BY-SA 3.0
+
+gg_color_hue <- function(n) {
+  hues = seq(15, 375, length = n + 1)
+  hcl(h = hues, l = 65, c = 100)[1:n]
+}
+
+sp_colors <- c("black",gg_color_hue(6))
+names(sp_colors) <- c(
+  "all",
+  "FUNCHR",
+  "GAMHOL",
+  "HETFOR",
+  "JORFLO",
+  "LUCGOO",
+  "POELAT"
+)
 
 annual_response <- c(
   "ptob",
@@ -418,111 +438,111 @@ ggsave(
 )
 
 
-# Species seasonal plot  -------------------------------------------------------
-
-avg_seasonal_prod <- prod_for %>% 
-  left_join(len_df %>% distinct(cum,period,waterperiod)) %>% 
-  
-  # Aggergate to sampling interval
-  summarise(
-    across(
-      .cols = c(
-        # sample_den,
-        interval_density,
-        # biomass_mean,biomass_lwr,biomass_upr,
-        interval_biomass_mean,interval_biomass_lwr,interval_biomass_upr,
-        production_mean,production_lwr,production_upr,
-        ptob,
-        interval_mean_wt),
-      .fns = mean
-    ),
-    .by = c(waterperiod,species)
-  )
-
-sp_season_list <- lapply(response[response != "ptob"], function(r){
-  plot_df <-avg_seasonal_prod
-  plot_df$y <- plot_df[[r]]
-  
-  theme(legend.position = "none") 
-  
-  plot<-ggplot(
-    data = plot_df%>% filter(species != "all"),
-    aes(
-      x = waterperiod,
-      y = y,
-      fill = species
-    )
-  ) +
-    geom_col(
-      position = "stack",
-      width = 0.8
-    )+
-    scale_fill_manual(
-      values = sp_colors[sp!="all"]
-    ) +
-    geom_line(
-      data = plot_df %>% filter(species == "all"),
-      aes(
-        x = waterperiod,
-        y = y
-      ),
-      inherit.aes = F,
-      color = "black",
-      linewidth = 1
-    )+
-    theme_classic()+
-    theme(
-      axis.text.x = element_blank(),    
-      axis.text.y = element_text(size = 18),
-      legend.position = "none",
-      panel.border =  element_rect(color = "black", fill = NA, size = 1)
-    )+
-    xlab("")+
-    ylab("")
-  print(plot)
-  plot
-})
-names(sp_season_list) <- response[response != "ptob"]
-
-sp_season_list$ptob <- ggplot(
-  data = avg_seasonal_prod ,
-  aes(
-    x = waterperiod,
-    y=ptob, 
-    group = species,
-    fill = species
-  )
-)+
-  geom_line(aes(color = species),linewidth = 1.5)+
-  scale_color_manual(values = sp_colors)+
-  theme_classic()+
-  theme(
-    axis.text.x = element_blank(),  
-    axis.text.y = element_text(size = 18),
-    legend.position = "none",
-    panel.border =  element_rect(color = "black", fill = NA, size = 1),
-    panel.background = element_rect(fill = "transparent", colour = NA), 
-    plot.background = element_rect(fill = "transparent", colour = NA)
-  )+
-  
-  xlab("")+
-  ylab("")
-
-sp_season_plot <- cowplot::plot_grid(
-  plotlist = sp_season_list,
-  ncol = 1,
-  align = "v"
-)
-
-ggsave(
-  file.path(
-    plot_dir,
-    "response_trend",
-    "_sp_season_response.png"
-  ),
-  plot = sp_season_plot,
-  width = 8,
-  # height = 12,
-  height = 15,
-  dpi = 300
-)
+# # Species seasonal plot  -------------------------------------------------------
+# 
+# avg_seasonal_prod <- prod_for %>% 
+#   left_join(len_df %>% distinct(cum,period,waterperiod)) %>% 
+#   
+#   # Aggergate to sampling interval
+#   summarise(
+#     across(
+#       .cols = c(
+#         # sample_den,
+#         interval_density,
+#         # biomass_mean,biomass_lwr,biomass_upr,
+#         interval_biomass_mean,interval_biomass_lwr,interval_biomass_upr,
+#         production_mean,production_lwr,production_upr,
+#         ptob,
+#         interval_mean_wt),
+#       .fns = mean
+#     ),
+#     .by = c(waterperiod,species)
+#   )
+# 
+# sp_season_list <- lapply(response[response != "ptob"], function(r){
+#   plot_df <-avg_seasonal_prod
+#   plot_df$y <- plot_df[[r]]
+#   
+#   theme(legend.position = "none") 
+#   
+#   plot<-ggplot(
+#     data = plot_df%>% filter(species != "all"),
+#     aes(
+#       x = waterperiod,
+#       y = y,
+#       fill = species
+#     )
+#   ) +
+#     geom_col(
+#       position = "stack",
+#       width = 0.8
+#     )+
+#     scale_fill_manual(
+#       values = sp_colors[sp!="all"]
+#     ) +
+#     geom_line(
+#       data = plot_df %>% filter(species == "all"),
+#       aes(
+#         x = waterperiod,
+#         y = y
+#       ),
+#       inherit.aes = F,
+#       color = "black",
+#       linewidth = 1
+#     )+
+#     theme_classic()+
+#     theme(
+#       axis.text.x = element_blank(),    
+#       axis.text.y = element_text(size = 18),
+#       legend.position = "none",
+#       panel.border =  element_rect(color = "black", fill = NA, size = 1)
+#     )+
+#     xlab("")+
+#     ylab("")
+#   print(plot)
+#   plot
+# })
+# names(sp_season_list) <- response[response != "ptob"]
+# 
+# sp_season_list$ptob <- ggplot(
+#   data = avg_seasonal_prod ,
+#   aes(
+#     x = waterperiod,
+#     y=ptob, 
+#     group = species,
+#     fill = species
+#   )
+# )+
+#   geom_line(aes(color = species),linewidth = 1.5)+
+#   scale_color_manual(values = sp_colors)+
+#   theme_classic()+
+#   theme(
+#     axis.text.x = element_blank(),  
+#     axis.text.y = element_text(size = 18),
+#     legend.position = "none",
+#     panel.border =  element_rect(color = "black", fill = NA, size = 1),
+#     panel.background = element_rect(fill = "transparent", colour = NA), 
+#     plot.background = element_rect(fill = "transparent", colour = NA)
+#   )+
+#   
+#   xlab("")+
+#   ylab("")
+# 
+# sp_season_plot <- cowplot::plot_grid(
+#   plotlist = sp_season_list,
+#   ncol = 1,
+#   align = "v"
+# )
+# 
+# ggsave(
+#   file.path(
+#     plot_dir,
+#     "response_trend",
+#     "_sp_season_response.png"
+#   ),
+#   plot = sp_season_plot,
+#   width = 8,
+#   # height = 12,
+#   height = 15,
+#   dpi = 300
+# )
