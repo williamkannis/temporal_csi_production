@@ -1344,7 +1344,7 @@ hurdle_diagnostics <- function(
   
   if (is.null(alpha_draws))
     stop("Could not find alpha in the fitted model.")
-
+  
   if (ncol(y_rep) != N ||
       ncol(mu_draws) != N ||
       ncol(hu_draws) != N) {
@@ -1355,7 +1355,7 @@ hurdle_diagnostics <- function(
   
   if (nrow(y_rep) != nrow(draws))
     stop("Posterior draw dimensions do not match.")
-
+  
   if (any(!is.finite(hu_draws)) ||
       any(hu_draws < 0 | hu_draws > 1))
     stop("Posterior draws of hu contain invalid probabilities.")
