@@ -122,7 +122,12 @@ phy_site_final <- phy_site %>%
     depth,
     contains("_int")
   )
-summary(phy_site_final)
+phy_site_final %>% 
+  filter(
+    !wateryear %in% c(2024),
+    !is.na(depth)
+    ) %>% 
+  summary()
 
 # Impute using median values for site and year
 miss_meds <- phy_site_final %>% 
