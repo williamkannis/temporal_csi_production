@@ -40,7 +40,10 @@ len_df <-
 
 # seasonal drivers - annual variation
 seasonal_drivers_year <- phy_site %>% 
-  filter(wateryear < 2024) %>% 
+  filter(
+    wateryear < 2024,
+    !is.na(depth)
+    ) %>% 
   left_join(len_df %>% distinct(cum,period,waterperiod)) %>% 
   right_join(prod_df %>% distinct(cum,site)) %>% 
   left_join(phy_reg_year) %>% 
@@ -64,7 +67,10 @@ seasonal_drivers_year <- phy_site %>%
 
 # seasonal drivers - site variation
 seasonal_drivers_site <- phy_site %>% 
-  filter(wateryear < 2024) %>% 
+  filter(
+    wateryear < 2024,
+    !is.na(depth)
+    ) %>% 
   left_join(len_df %>% distinct(cum,period,waterperiod)) %>% 
   right_join(prod_df %>% distinct(cum,site)) %>% 
   
@@ -115,9 +121,9 @@ seasonal_driver_annual <- phy_site %>%
 
 drivers <- c(
   "depth",
-  "dsldd_int",
   "plt_cov_int",
-  "peri_vol_int"
+  "peri_vol_int",
+  "dsldd_int"
 )
 
 # annual variation
