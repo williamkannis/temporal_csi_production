@@ -53,7 +53,7 @@ message("[", Sys.time(), "] ", out_file, " selected")
 ###  Load in model output  ### 
 message("[", Sys.time(), "] Loading in model output...")
 
-out <- readRDS(file.path(out_dir,out_file))
+out <- readRDS(file.path(out_dir,out_file)) 
 
 message("[", Sys.time(), "] Model output loaded")
 
@@ -148,7 +148,7 @@ if (mod.type == "tweedie") {
       " is lower than recommened M of ", 
       M_required, 
       " at the level of 1e-10"
-      )
+    )
     write.csv(NULL,file.path(diag_dir,paste0("LOW_M_",mods)))
   } else {
     
@@ -193,6 +193,49 @@ if (mod.type == "hurdle") {
 }
 
 
+# PPC summary  =================================================================
+
+ppc_summary <- function(y, y_rep) {
+  # Ensure y_rep stays a matrix even if a group has only 1 observation
+  if (!is.matrix(y_rep)) {
+    y_rep <- matrix(y_rep, ncol = 1L)
+  }
+  
+  data.frame(
+    mean      = mean(rowMeans(y_rep) >= mean(y)),
+    median    = mean(matrixStats::rowMedians(y_rep) >= median(y)),
+    sd        = mean(matrixStats::rowSds(y_rep) >= sd(y)),
+    max       = mean(matrixStats::rowMaxs(y_rep) >= max(y)),
+    upper90   = mean(matrixStats::rowQuantiles(y_rep, probs = 0.90) >= quantile(y, 0.90, names = FALSE)),
+    prop_zero = mean(rowMeans(y_rep == 0) >= mean(y == 0))
+  )
+}
+
+group_ppc <- function(y, y_rep, yr, rg) {
+  # Split row indices by group once (avoids repeated string matching & regex parsing)
+  idx_list <- split(seq_along(y), list(rg = rg, yr = yr), drop = TRUE)
+  
+  res_list <- lapply(idx_list, function(idx) {
+    df <- ppc_summary(y[idx], y_rep[, idx, drop = FALSE])
+    df$rg <- rg[idx[1L]]
+    df$yr <- yr[idx[1L]]
+    df
+  })
+  
+  do.call(rbind, res_list)
+}
+
+
+y_rep <- out$draws("y_rep", format = "draws_matrix")
+y <- data_list$y
+# yr <- data$yr
+# rg <- data$rg[data$st]
+
+ppc_summary <- ppc_summary(y, y_rep)
+ppc_summary$species <- sp
+ppc_summary$response <- response
+
+
 # Export model fit diagnostics  ================================================
 
 message("[", Sys.time(), "] Exporting model fit diagnostics...")
@@ -217,6 +260,24 @@ write.csv(
 )
 
 message("[", Sys.time(), "] ppc tables exported")
+
+
+### Export PPC table  ###
+message("[", Sys.time(), "] Exporting ppc summaries...")
+
+
+write.csv(
+  ppc_summary,
+  file.path(
+    diag_dir,
+    "tables",
+    paste0("ppc_summary_",mods,".csv")
+  ),
+  row.names = F
+)
+
+message("[", Sys.time(), "] ppc summary exported")
+
 
 
 ### Export hurdle diagnostics
@@ -289,7 +350,7 @@ lapply(plot_names, function(x) {
       diag_dir,
       "plots",
       paste0(x,"_",mods,".png")
-      ),
+    ),
     plot = diag$plots[[x]],
     width = 4,
     height = 6,
