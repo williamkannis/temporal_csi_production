@@ -6,7 +6,7 @@ mod_files <- list.files(mod_dir)
 data_files <- list.files(data_dir)
 
 out <- readRDS(file.path(mod_dir,mod_files[4]))
-data <- readRDS(file.path(data_dir,data_files[5]))
+data <- readRDS(file.path(data_dir,data_files[4]))
 
 a <- out$summary("raw_residuals")
 
