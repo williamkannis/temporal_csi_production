@@ -908,7 +908,7 @@ name_prefix <- c(
 lapply(seq_along(out_data), function(x) {
   
   file_name <- file.path(export_dir,paste0(name_prefix[x],master_name))
-  # saveRDS(out_data[[x]],file_name)
+  saveRDS(out_data[[x]],file_name)
   
   message("[", Sys.time(), "] ", file_name, " exported")
 }
@@ -922,4 +922,3 @@ message("============================================================")
 message("Finished hpc_model_out_prep.R run")
 message("End time: ", Sys.time())
 message("============================================================")
-
