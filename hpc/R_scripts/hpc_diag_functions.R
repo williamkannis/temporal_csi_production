@@ -972,7 +972,7 @@ tweedie_diagnostics <- function(
       ppc_mean = ppc_stat_plot,
       ppc_median = ppc_median_plot,
       ppc_zero = ppc_zero_plot,
-      ppc_variance = ppc_sd_plot,
+      ppc_sd = ppc_sd_plot,
       ppc_variance = ppc_variance_plot,
       ppc_max = ppc_max_plot,
       ppc_quantiles = quantile_ppc$plot
@@ -1091,6 +1091,10 @@ hurdle_diagnostics <- function(
       return(NULL)
     
     out <- draws[, cols, drop = FALSE]
+    
+    if(name == "alpha") {  # THINK OF BETTER SOLUTION DOWN ROAD
+      return(out)
+    }
     
     indices <- as.numeric(
       sub(
@@ -1324,6 +1328,8 @@ hurdle_diagnostics <- function(
     "pearson_residual_gamma"
   )
   
+  alpha_draws <- get_array(draws, "alpha")
+  
   
   # Required variables
   
@@ -1336,9 +1342,9 @@ hurdle_diagnostics <- function(
   if (is.null(hu_draws))
     stop("Could not find hu in the fitted model.")
   
-  if (is.null(get_scalar(draws, "alpha")))
+  if (is.null(alpha_draws))
     stop("Could not find alpha in the fitted model.")
-  
+
   if (ncol(y_rep) != N ||
       ncol(mu_draws) != N ||
       ncol(hu_draws) != N) {
@@ -1349,7 +1355,7 @@ hurdle_diagnostics <- function(
   
   if (nrow(y_rep) != nrow(draws))
     stop("Posterior draw dimensions do not match.")
-  
+
   if (any(!is.finite(hu_draws)) ||
       any(hu_draws < 0 | hu_draws > 1))
     stop("Posterior draws of hu contain invalid probabilities.")
@@ -1357,6 +1363,7 @@ hurdle_diagnostics <- function(
   if (any(!is.finite(mu_draws)) ||
       any(mu_draws <= 0))
     stop("Posterior draws of mu must be positive and finite.")
+  
   
   
   # Thin posterior draws ------------------------------------------------------
@@ -1376,6 +1383,14 @@ hurdle_diagnostics <- function(
   y_rep <- y_rep[keep, , drop = FALSE]
   mu_draws <- mu_draws[keep, , drop = FALSE]
   hu_draws <- hu_draws[keep, , drop = FALSE]
+  alpha_draws <- alpha_draws[keep, , drop = FALSE]
+  
+  # Extrapolate alpha to all region years
+  alpha_draws <- alpha_draws[,paste0("alpha[",rg[st],",",yr,"]")]
+  
+  paste0("alpha[",rg[st],",",yr,"]")
+  
+  
   
   if (!is.null(log_lik))
     log_lik <- log_lik[keep, , drop = FALSE]
@@ -1389,8 +1404,6 @@ hurdle_diagnostics <- function(
     gamma_resid_draws[keep, , drop = FALSE]
   
   draws <- draws[keep, , drop = FALSE]
-  
-  alpha_draws <- get_scalar(draws, "alpha")
   
   n_draws <- nrow(draws)
   
@@ -1443,8 +1456,8 @@ hurdle_diagnostics <- function(
       
       gamma_rep[i, ] <- rgamma(
         n = length(positive_idx),
-        shape = alpha_draws[i],
-        rate = alpha_draws[i] /
+        shape = alpha_draws[i,positive_idx],
+        rate = alpha_draws[i,positive_idx] /
           mu_draws[i, positive_idx]
       )
       
@@ -1557,7 +1570,7 @@ hurdle_diagnostics <- function(
            mu_draws[i, positive_idx]) /
         (
           mu_draws[i, positive_idx] /
-            sqrt(alpha_draws[i])
+            sqrt(alpha_draws[i, positive_idx])
         )
     }
     
