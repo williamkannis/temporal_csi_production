@@ -33,7 +33,7 @@ parameters {
   // vector<lower=0>[R] tau;          // site random effect error
   // real<lower=0> alpha;                // Gamma shape parameter
   real log_alpha_mean;
-  real<lower=0> sigma_log_alpha;
+  real<lower=0> log_alpha_tau;
   array[R] vector[T] alpha_raw;
 
 }
@@ -52,7 +52,7 @@ transformed parameters {
     
     gp_eff[r] = tau_hurdle * gp_raw[r];
     
-    alpha[r] = exp(log_alpha_mean + sigma_log_alpha * alpha_raw[r]);
+    alpha[r] = exp(log_alpha_mean + log_alpha_tau * alpha_raw[r]);
     
   }
   
@@ -113,7 +113,7 @@ model {
   // alpha ~ exponential(1);
   // alpha ~cauchy(0,.5);
   log_alpha_mean ~ normal(0, 2);
-  sigma_log_alpha ~ normal(0, 1);
+  log_alpha_tau ~ normal(0, 1);
 
   // Likelihood
   for (n in 1:N) {
