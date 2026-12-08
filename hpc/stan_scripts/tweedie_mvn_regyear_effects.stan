@@ -1,3 +1,4 @@
+
 data {
   int M;
   int<lower=0> N;                     // number of data items

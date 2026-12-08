@@ -1,4 +1,3 @@
-//  CHANGE MODEL SYMBOLS TO MATCH MANUSCRIPT
 
 data {
   int<lower=0> N;                     // number of data items
