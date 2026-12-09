@@ -10,6 +10,7 @@ library(ggplot2)
 # Directories
 out_dir <- "outputs"
 plot_dir <- "figures"
+sp_dir <- "figures/species_plots"
 
 # Data
 out_list <- readRDS(file.path(out_dir,"model_output_summaries.rds"))
@@ -17,7 +18,6 @@ coef_df <- out_list$coef_gamma
 theta <- out_list$coef_theta
 predictions_theta <- out_list$predictions_theta
 pred_response <- out_list$predictions_response
-pred_annual <- out_list$predictions_annual_response
 pred_prop_change <-out_list$predictions_prop_change
 
 
@@ -393,6 +393,21 @@ response_minmax <- pred_response %>%
     y_min = min(pred_md, pred_lo, pred_up)*1.01
   )
 
+# axis names
+y_names <- c(
+  "ptob" = "Log P:B",
+  "interval_mean_wt" = "Log body size",
+  "interval_density" = "Log density",
+  "interval_biomass_mean" = "Log biomass",
+  "production_mean" = "Log production"
+)
+z_names <- c(
+  "depth" = "Depth (cm)",
+  "plt_cov_int" = "Plant cover (%)",
+  "peri_vol_int" = "Floating mat volume (mL)",
+  "dsldd_int" = "Days since drying"
+)
+
 
 pred_plots <- lapply(1:nrow(response_cb), function(i){
   
@@ -438,6 +453,10 @@ pred_plots <- lapply(1:nrow(response_cb), function(i){
     "min_pisc_index"   = "#009E73"
   )
   
+  # Labels 
+  x_lab <- z_names[x_v]
+  y_lab <- y_names[response]
+  
   # Plotting
   plot <- ggplot(
     plot_df,
@@ -471,8 +490,6 @@ pred_plots <- lapply(1:nrow(response_cb), function(i){
     theme(
       legend.position = "none",
       panel.border =  element_rect(color = "black", fill = NA, size = 1),
-      axis.title.y = element_blank(),
-      axis.title.x = element_blank(),
       plot.margin = margin(5, 18, 0, 0)
     )
   
@@ -483,14 +500,29 @@ pred_plots <- lapply(1:nrow(response_cb), function(i){
   
   # Remove labels for plots that will be inside grid
   if(x_v == "depth"){
-    plot <- plot + theme(axis.text.y = element_text(size = 18))
+    plot <- plot + 
+      ylab(y_lab)+
+      theme(
+        axis.text.y = element_text(size = 14),
+        axis.title.y = element_text(angle = 90,size = 14)
+        )
   } else {
     plot <- plot + theme(axis.text.y  = element_text(size = 0))
   }
   if(response == "production_mean"){
-    plot <- plot + theme(axis.text.x = element_text(size = 18))
+    plot <- plot + 
+      xlab(x_lab)+
+      theme(
+        axis.text.x = element_text(size = 14),
+        axis.title.x = element_text(size = 14),
+      )
   } else{
-    plot <- plot + theme(axis.text.x  = element_text(size = 0))
+    plot <- plot + 
+      xlab("") +
+      theme(
+        axis.text.x  = element_text(size = 0),
+        axis.title.x = element_text(size = 0),
+      )
   } 
   plot
 })
@@ -498,6 +530,59 @@ names(pred_plots) <- paste(
   response_cb$species,
   response_cb$response,
   response_cb$x_var
+)
+
+# Extract legend
+legend_df <-rbind(
+  data.frame(
+    Coefficent = "Global",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Driest years",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Wettest years",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Lowest predator years",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Highest predator years",
+    y = 1:5,
+    x = 1:5
+  )
+)
+legend_df$Coefficent <- factor(
+  legend_df$Coefficent,
+  levels = unique(legend_df$Coefficent))
+
+legend_colors <-  c(
+  "Global" = "black",
+  "Driest years" = "#FFD700",
+  "Wettest years" = "#1B4F72",
+  "Highest predator years"    = "#CC79A7",
+  "Lowest predator years"   = "#009E73"
+)
+
+pred_legend <- get_legend(
+  ggplot(
+    legend_df,
+    aes(y=y,x=x,color = Coefficent, fill = Coefficent))+
+    geom_smooth()+
+    theme_classic()+
+    scale_color_manual(values = legend_colors) +
+    scale_fill_manual(values = legend_colors) +
+    theme(legend.position = "bottom")+
+    guides(color = guide_legend(nrow = 1)),
+  "bottom"
 )
 
 
@@ -528,7 +613,7 @@ pred_order <- tidyr::crossing(
   pull(combined)
 
 
-species <- word(names(pred_plots),1)
+species <- unique(word(names(pred_plots),1))
 lapply(species, function(s) {
   
   # Extract species of interest
@@ -550,20 +635,36 @@ lapply(species, function(s) {
     byrow = T
   )
   
+  # Export species-specific plots into separate directory with a simple legend.
+  # Create legend for community in illustrator
+  if(s == "all") {
+    slc_dir <- plot_dir
+  } else {
+    slc_dir <- sp_dir
+    plot <- cowplot::plot_grid(
+      plotlist = list(plot,pred_legend),
+      ncol = 1,
+      nrow = 2,
+      axis = "none",
+      byrow = T,
+      rel_heights = c(1,.05)
+    )
+  }
+  
   # Export
   plot_name <- paste0("_response_pred_",s,".png")
   
   ggsave(
     filename = file.path(
-      plot_dir,
+      slc_dir,
       "response_prediction",
       plot_name
     ),
     plot = plot,
     width = 12,
-    # height = 8,
     height = 10,
-    dpi = 600
+    dpi = 600,
+    bg = "white"
   )
   
 })
