@@ -1,4 +1,6 @@
-
+# Creates the following plots
+# - Figure SX — Full hyperparameter coefficient plot
+# - Figure SX — Predicted coefficient at plot
 
 # House Keeping  ===============================================================
 
@@ -11,6 +13,7 @@ library(cowplot)
 # Directories
 out_dir <- "outputs"
 plot_dir <- "figures/supporting_info"
+sp_dir <- ""
 
 # Data
 out_list <- readRDS(file.path(out_dir,"model_output_summaries.rds"))
@@ -18,6 +21,7 @@ hurdle
 coef_df <- out_list$coef_gamma
 predictions_theta <- out_list$predictions_theta
 theta <- out_list$coef_theta
+pred_annual <- out_list$predictions_annual_response
 
 
 
@@ -683,4 +687,281 @@ lapply(1:nrow(sp_cmb), function(i){
     width = 16
   )
 })
+
+
+# Annual prediction CSI plots  =================================================
+
+
+# Find only significant CSI's
+sig_df <- coef_df %>% 
+  filter(
+    z_var != "int",
+    x_var != "int",
+    !overlap0
+  ) %>% 
+  mutate(sig = T) %>% 
+  distinct(
+    species,
+    response,
+    x_var,
+    z_var,
+    sig
+  )
+
+# Extract drivers with at least one credible CSI
+# Remove non-significance CSIs
+csi_pred_annual_df <- pred_annual %>% 
+  semi_join(
+    sig_df,
+    by = join_by(species, response, x_var, z_var)
+  ) %>% 
+  filter(x_cat != "mean")
+
+
+# Extract drivers without credible CSIs
+mean_pred_annual_df <- pred_annual %>%
+  
+  # Change one set of mean parameters (doesn't matter which, both are equal)
+  # to intercept. These will be used in absence of sig CSI
+  filter(
+    x_var == "depth",
+    x_cat == "mean"
+  ) %>%
+  mutate(x_var = "int") %>%
+  
+  # Remove significant CSI
+  anti_join(
+    sig_df,
+    by = join_by(species, response, z_var)
+  )
+
+# Combine general and CSI effects
+pred_df <- mean_pred_annual_df %>%
+  bind_rows(csi_pred_annual_df)
+
+# All combination of species, plots, and drivers to plot
+response_annual_cb <- pred_df %>% 
+  group_by(species, response, z_var) %>% 
+  distinct(species, response, z_var)
+
+# Set min and max y value for each species and resonse
+response_minmax <- pred_df %>% 
+  group_by(species, response) %>% 
+  summarise(
+    y_max = max(pred_md, pred_lo, pred_up)*1.01,
+    y_min = min(pred_md, pred_lo, pred_up)*1.01
+  )
+
+# axis names
+y_names <- c(
+  "ptob" = "Log P:B",
+  "interval_mean_wt" = "Log body size",
+  "interval_density" = "Log density",
+  "interval_biomass_mean" = "Log biomass",
+  "production_mean" = "Log production"
+)
+z_names <- c(
+  "wet_sum_365day" = "Annual hydroperiod (days)",
+  "pisc_index" = "Annual predator abundance (days)"
+)
+
+
+pred_plots <- lapply(1:nrow(response_annual_cb), function(i){
+  
+  # Model details
+  selection <- response_annual_cb[i,]
+  response <- selection$response
+  z_v <- selection$z_var
+  
+  # Extract response prediction for selected driver
+  plot_df <- pred_df %>% 
+    semi_join(
+      selection,
+      by = join_by(species,response,z_var)
+    )  %>% 
+    
+    # Create grouping variable based on x variable and range
+    mutate(
+      group_idx = paste(x_cat,x_var,sep="_")
+    )
+  
+  # Extract min and max y values
+  minmax_select <- response_minmax %>% 
+    semi_join(
+      selection,
+      by = join_by(species,response)
+    ) 
+  y_min <- floor(minmax_select$y_min)
+  y_max <- ceiling(minmax_select$y_max)
+  
+  
+  # Set colors based on z_range and var
+  z_colors <- c(
+    "mean_int" = "black",
+    "min_depth" = "#FFD700",
+    "max_depth" = "#1B4F72",
+    "max_plt_cov_int"    = "#CC79A7",
+    "min_plt_cov_int"   = "#009E73"
+  )
+  
+  # Labels 
+  x_lab <- z_names[z_v]
+  y_lab <- y_names[response]
+  
+  # Plotting
+  plot <- ggplot(
+    plot_df,
+    aes(
+      x = z_raw_range,
+      y = pred_md,
+      colour = group_idx,
+      fill = group_idx,
+      group = group_idx
+    ),
+  ) +
+    
+    # Predictions and credible intervals
+    geom_smooth()+
+    geom_ribbon(
+      aes(
+        ymin = pred_lo,
+        ymax = pred_up
+      ),
+      alpha=0.2,
+      colour = NA
+    )+
+    
+    # Axes and other formatting
+    ylim(y_min,y_max) +
+    ylab("")+
+    xlab("")+
+    scale_color_manual(values = z_colors) +
+    scale_fill_manual(values = z_colors) +
+    theme_classic()+
+    theme(
+      legend.position = "none",
+      panel.border =  element_rect(color = "black", fill = NA, size = 1),
+      axis.title.y = element_blank(),
+      plot.margin = margin(5, 18, 0, 0)
+    )
+  
+  # Reduce the number of breaks for dsd and peri
+  # if(response %in% c("ptob", "interval_mean_wt")){
+  #   plot <- plot + scale_y_continuous(
+  #     breaks = function(x) seq(min(x), max(x), length.out = 3)
+  #     )
+  # }
+  
+  # Remove labels for plots that will be inside grid
+  if(z_v == "wet_sum_365day"){
+    plot <- plot + 
+      ylab(y_lab)+
+      theme(
+        axis.text.y = element_text(size = 18),
+        axis.title.y = element_text(angle = 90,size = 18)
+      )
+  } else {
+    plot <- plot + theme(axis.text.y  = element_text(size = 0))
+  }
+  if(response == "production_mean"){
+    plot <- plot + 
+      xlab(x_lab)+
+      theme(
+        axis.text.x = element_text(size = 18),
+        axis.title.x = element_text(size = 18),
+      )
+  } else{
+    plot <- plot + 
+      xlab("") +
+      theme(
+        axis.text.x  = element_text(size = 0),
+        axis.title.x = element_text(size = 0),
+      )
+  }
+  plot
+})
+names(pred_plots) <- paste(
+  response_annual_cb$species,
+  response_annual_cb$response,
+  response_annual_cb$z_var
+)
+
+# Make into grid for each species
+# ordering for grid
+pred_order <- tidyr::crossing(
+  resp = forcats::fct_inorder(
+    c(
+      "ptob",
+      "interval_mean_wt",
+      "interval_density",
+      "interval_biomass_mean",
+      "production_mean"
+      
+    )
+  )
+  ,
+  pred = forcats::fct_inorder(
+    c(
+      "wet_sum_365day",
+      "pisc_index"
+    )
+  )
+) %>% 
+  tidyr::unite("combined", resp, pred, sep = " ") |>
+  pull(combined)
+
+
+species <- word(names(pred_plots),1)
+
+# Grid helper function
+pred_gridr <- function(s,legend = F,dir) {
+  
+  # Extract species of interest
+  name_list <- names(pred_plots)[word(names(pred_plots),1) == s]
+  plot_list <- pred_plots[name_list]
+  
+  # Create plot order
+  names(plot_list) <- word(names(plot_list),start=2, end =3)
+  plot_list <- plot_list[pred_order]
+  
+  # Plot
+  plot <- cowplot::plot_grid(
+    plotlist = plot_list,
+    ncol = 2,
+    nrow = 5,
+    # nrow = 4,
+    align = "hv",
+    axis = "none",
+    byrow = T
+  )
+  
+  if(legend == T) {
+    
+  }
+  
+  
+  # Export
+  plot_name <- paste0("_annual_response_pred_",s,".png")
+  
+  ggsave(
+    filename = file.path(
+      dir,
+      "annual_response_prediction",
+      plot_name
+    ),
+    plot = plot,
+    width = 12,
+    # height = 8,
+    height = 10,
+    dpi = 600
+  )
+  
+}
+
+# Export Community plot and add legend in illustrator
+pred_gridr("all",F,plot_dir)
+
+# Export species specific with simple legend
+lapply(sp[sp!="all"],pred_gridr,T,sp_dir)
+
 
