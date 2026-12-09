@@ -21,6 +21,40 @@ pred_annual <- out_list$predictions_annual_response
 pred_prop_change <-out_list$predictions_prop_change
 
 
+# Plot settings  ---------------------------------------------------------------
+
+# # Plotting parameters
+# sp_colors <- 
+#   c("all" = "black",
+#     "FUNCHR" = "#b5a331",
+#     "GAMHOL" = "#339d38",
+#     "HETFOR" = "#c26a77",
+#     "JORFLO" = "#8c6d3f",
+#     "LUCGOO" = "#2f2585",
+#     "POELAT" = "#2b695c"
+#   )
+
+# Source - https://stackoverflow.com/a/8197703
+# Posted by John Colby, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-11-25, License - CC BY-SA 3.0
+
+gg_color_hue <- function(n) {
+  hues = seq(15, 375, length = n + 1)
+  hcl(h = hues, l = 65, c = 100)[1:n]
+}
+
+sp_colors <- c("black",gg_color_hue(6))
+names(sp_colors) <- c(
+  "all",
+  "FUNCHR",
+  "GAMHOL",
+  "HETFOR",
+  "JORFLO",
+  "LUCGOO",
+  "POELAT"
+)
+
+
 # CSI Plots  -------------------------------------------------------------------
 
 coef_df %>% 
@@ -141,40 +175,6 @@ minmax_slopes <-predictions_theta %>%
   # Add in annual coef
   bind_rows(yr_vars) #%>% 
   #filter(species != "LUCGOO")
-
-# Plotting parameters
-sp_colors <- 
-  c("all" = "black",
-    "FUNCHR" = "#b5a331",
-    "GAMHOL" = "#339d38",
-    "HETFOR" = "#c26a77",
-    "JORFLO" = "#8c6d3f",
-    "LUCGOO" = "#2f2585",
-    "POELAT" = "#2b695c"
-  )
-
-# Source - https://stackoverflow.com/a/8197703
-# Posted by John Colby, modified by community. See post 'Timeline' for change history
-# Retrieved 2026-11-25, License - CC BY-SA 3.0
-
-gg_color_hue <- function(n) {
-  hues = seq(15, 375, length = n + 1)
-  hcl(h = hues, l = 65, c = 100)[1:n]
-}
-
-sp_colors <- c("black",gg_color_hue(6))
-names(sp_colors) <- c(
-  "all",
-  "FUNCHR",
-  "GAMHOL",
-  "HETFOR",
-  "JORFLO",
-  "LUCGOO",
-  "POELAT"
-)
-
-
-
 
 pd <- position_dodge(width = .8)
 # responses <- c("sample_den","biomass_mean","production_mean","ptob")
@@ -501,12 +501,6 @@ names(pred_plots) <- paste(
 )
 
 
-
-
-
-
-
-
 # Make into grid for each species
 # ordering for grid
 pred_order <- tidyr::crossing(
@@ -573,11 +567,6 @@ lapply(species, function(s) {
   )
   
 })
-
-
-# Annual prediction  -----------------------------------------------------------
-
-
 
 
 #  Production components  ------------------------------------------------------
@@ -763,7 +752,7 @@ ggsave(
 
 
 # Species contribution plots  --------------------------------------------------
-
+## THIS SHOULD BE IN THE SAME BLOCL AS THE LAST
 
 # plot_cats <- data.frame(
 #   x_var = c("depth","depth","plt_cov_int","plt_cov_int",
