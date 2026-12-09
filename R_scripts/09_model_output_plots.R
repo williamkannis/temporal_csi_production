@@ -1,12 +1,15 @@
+# ==============================================================================
+#  Model output plots - main manuscript
+# ==============================================================================
 
 # Creates the following plots:
-#
+
 #   - Figure 3 — Global and CSI coefficient tree plot
 #   - Figure 4 — Production component and species contribution plot
 #   - Figure 5 — Predicted response at seasonal predictor plot
 
 
-# House keeping  ---------------------------------------------------------------
+# House keeping  ===============================================================
 rm(list = ls())
 
 # Packages
@@ -28,7 +31,7 @@ pred_response <- out_list$predictions_response
 pred_prop_change <-out_list$predictions_prop_change
 
 
-# Plot settings  ---------------------------------------------------------------
+# Plot settings  ===============================================================
 
 # # Plotting parameters
 # sp_colors <- 
@@ -62,7 +65,7 @@ names(sp_colors) <- c(
 )
 
 
-# CSI Plots  -------------------------------------------------------------------
+# Global and CSI coef Plot (Figure 3)  =========================================
 
 coef_df %>% 
   group_by(response,species) %>% 
@@ -350,7 +353,7 @@ lapply(responses, function(r) {
 })
 
 
-# First level plot with CSI  ---------------------------------------------------
+# Response prediction plot (Figure 5)  =========================================
 
 # Extract drivers with at least one credible CSI
 # Remove non-significance CSIs
@@ -677,7 +680,7 @@ lapply(species, function(s) {
 })
 
 
-#  Production components  ------------------------------------------------------
+#  Production component plot (Figure 4)  =======================================
 
 # Prepare prop change data for plots
 prop_plot_df <-pred_prop_change %>% 
