@@ -685,7 +685,7 @@ lapply(1:nrow(sp_cmb), function(i){
   ggsave(
     file.path(
       dir_slc,
-      "theta_plot",
+      "theta_plot",  # UPDATE TO /figure_sxx-xx
       plot_name
     ),
     plot,
@@ -809,7 +809,9 @@ pred_plots <- lapply(1:nrow(response_annual_cb), function(i){
     "min_depth" = "#FFD700",
     "max_depth" = "#1B4F72",
     "max_plt_cov_int"    = "#CC79A7",
-    "min_plt_cov_int"   = "#009E73"
+    "min_plt_cov_int"   = "#009E73",
+    "max_peri_vol_int"    = "#D55E00",
+    "min_peri_vol_int"   = "#56B4E9"
   )
   
   # Labels 
@@ -849,7 +851,7 @@ pred_plots <- lapply(1:nrow(response_annual_cb), function(i){
     theme(
       legend.position = "none",
       panel.border =  element_rect(color = "black", fill = NA, size = 1),
-      axis.title.y = element_blank(),
+      # axis.title.y = element_blank(),
       plot.margin = margin(5, 18, 0, 0)
     )
   
@@ -894,6 +896,72 @@ names(pred_plots) <- paste(
   response_annual_cb$z_var
 )
 
+# Extract legend
+legend_df <-rbind(
+  data.frame(
+    Coefficent = "Global",
+    y = 1:5,
+    x = 1:5
+    ),
+  data.frame(
+    Coefficent = "Min depth",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Max depth",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Min plant cover",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Max plant cover",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Min floating mat",
+    y = 1:5,
+    x = 1:5
+  ),
+  data.frame(
+    Coefficent = "Max floating mat",
+    y = 1:5,
+    x = 1:5
+  )
+)
+legend_df$Coefficent <- factor(
+  legend_df$Coefficent,
+  levels = unique(legend_df$Coefficent))
+
+legend_colors <-  c(
+  "Global" = "black",
+  "Min depth" = "#FFD700",
+  "Max depth" = "#1B4F72",
+  "Max plant cover"    = "#CC79A7",
+  "Min plant cover"   = "#009E73",
+  "Max floating mat"    = "#D55E00",
+  "Min floating mat"   = "#56B4E9"
+)
+
+pred_legend <- get_legend(
+  ggplot(
+    legend_df,
+    aes(y=y,x=x,color = Coefficent, fill = Coefficent))+
+    geom_smooth()+
+    theme_classic()+
+    scale_color_manual(values = legend_colors) +
+    scale_fill_manual(values = legend_colors) +
+    theme(legend.position = "bottom")+
+    guides(color = guide_legend(nrow = 1)),
+  "bottom"
+)
+
+
 # Make into grid for each species
 # ordering for grid
 pred_order <- tidyr::crossing(
@@ -919,10 +987,8 @@ pred_order <- tidyr::crossing(
   pull(combined)
 
 
-species <- word(names(pred_plots),1)
-
-# Grid helper function
-pred_gridr <- function(s,legend = F,dir) {
+# Export plots for each species
+lapply(sp,function(s) {
   
   # Extract species of interest
   name_list <- names(pred_plots)[word(names(pred_plots),1) == s]
@@ -943,33 +1009,35 @@ pred_gridr <- function(s,legend = F,dir) {
     byrow = T
   )
   
-  if(legend == T) {
-    
+  # Export species-specific plots into separate directory with a simple legend.
+  # Create legend for community in illustrator
+  if(s == "all") {
+    slc_dir <- plot_dir
+  } else {
+    slc_dir <- sp_dir
+    plot <- cowplot::plot_grid(
+      plotlist = list(plot,pred_legend),
+      ncol = 1,
+      nrow = 2,
+      axis = "none",
+      byrow = T,
+      rel_heights = c(1,.05)
+    )
   }
-  
   
   # Export
   plot_name <- paste0("_annual_response_pred_",s,".png")
-  
   ggsave(
     filename = file.path(
-      dir,
+      slc_dir,
       "annual_response_prediction",
       plot_name
     ),
     plot = plot,
     width = 12,
-    # height = 8,
     height = 10,
-    dpi = 600
+    dpi = 600,
+    bg = "white"
   )
   
-}
-
-# Export Community plot and add legend in illustrator
-pred_gridr("all",F,plot_dir)
-
-# Export species specific with simple legend
-lapply(sp[sp!="all"],pred_gridr,T,sp_dir)
-
-
+})
