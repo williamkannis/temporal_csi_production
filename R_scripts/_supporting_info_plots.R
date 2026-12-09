@@ -1,6 +1,15 @@
-# Creates the following plots
-# - Figure SX — Full hyperparameter coefficient plot
-# - Figure SX — Predicted coefficient at plot
+# ------------------------------------------------------------------------------
+#  Model output plots - supporting information
+# ------------------------------------------------------------------------------
+
+# Creates the following plots:
+#
+#   - Figure SX   — Full hyperparameter coefficient plot
+#   - Figure SX   — Predicted coefficient at min/max hydroperiod plot
+#   - Figure SX   — Predicted coefficient at min/max predator plot
+#   - Figure SX-X — Region-year theta plots
+#   - Figure SX   — Predicted response at annual predictor plot
+
 
 # House Keeping  ===============================================================
 rm(ls = list())
