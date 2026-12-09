@@ -3,6 +3,7 @@
 # - Figure SX — Predicted coefficient at plot
 
 # House Keeping  ===============================================================
+rm(ls = list())
 
 # Packages
 library(dplyr)
@@ -13,7 +14,7 @@ library(cowplot)
 # Directories
 out_dir <- "outputs"
 plot_dir <- "figures/supporting_info"
-sp_dir <- ""
+sp_dir <- "figures/species_plots"
 
 # Data
 out_list <- readRDS(file.path(out_dir,"model_output_summaries.rds"))
@@ -672,11 +673,18 @@ lapply(1:nrow(sp_cmb), function(i){
     rel_heights = c(1,.05)
     )
   
+  # Seperate community and species-specifc directories
+  if(s == "all") {
+    dir_slc <- plot_dir
+  } else {
+    dir_slc <- sp_dir
+  }
+  
   # Export
   plot_name <- paste0("_theta_plot_",s,"_",r,".png")
   ggsave(
     file.path(
-      plot_dir,
+      dir_slc,
       "theta_plot",
       plot_name
     ),
@@ -762,7 +770,7 @@ y_names <- c(
 )
 z_names <- c(
   "wet_sum_365day" = "Annual hydroperiod (days)",
-  "pisc_index" = "Annual predator abundance (days)"
+  "pisc_index" = "Annual predator abundance (CPUE)"
 )
 
 
