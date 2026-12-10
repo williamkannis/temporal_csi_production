@@ -9,6 +9,8 @@ message("============================================================")
 # For use with SBATCH on Slurm Scheduler. 
 # DO NO RUN OUTSIDE OF SLURM.
 
+## MAYBE SET SEED FOR PREDICTIONS!!!
+
 # House keeping  ===============================================================
 rm(list = ls())
 
@@ -101,6 +103,17 @@ message(
   "] Indices for species: ", sp, " and response: ", response, " created"
 )
 
+### Determine if model was hurdle  ###
+message("[", Sys.time(), "] Determining if model was hurdle ...")
+
+hurdle <- response %in% c("ptob", "interval_mean_wt")
+
+if (hurdle) {
+  message("[", Sys.time(), "] '", response,"' is from hurdle model")
+} else {
+  message("[", Sys.time(), "] '", response,"' is NOT from hurdle model")
+}
+
 
 ### Model prediction settings
 message("[", Sys.time(), "] Setting model prediction settings...")
@@ -177,6 +190,64 @@ message("============================================================")
 message("Start time: ", Sys.time())
 message("Effect coefficient preparation")
 message("============================================================")
+
+
+# Hurdle coefficient summary  --------------------------------------------------
+
+if (hurdle) {
+  message("[", Sys.time(), "] Summarizing hurdle coefficients...")
+  
+  hurdle_coef <- out$summary(
+    "delta",
+    median,
+    quantile, 
+    .args = list(probs = c(ci_min, ci_max))
+  ) %>% 
+    rename(
+      lwr = paste0(ci_min*100,"%"),
+      upr = paste0(ci_max*100,"%")
+    ) %>% 
+    mutate(
+      overlap0 = case_when(
+        lwr*upr >0 ~ F,
+        T ~ T
+      ),
+      
+      # Create model indexing columns
+      species = sp,
+      response = response,
+    ) %>% 
+    
+    # Bridge coef names with x_hurdle variable names
+    tidytable::separate_wider_regex(
+      cols = variable,
+      patterns = c(
+        ".*",          
+        "\\[",         
+        x_idx = "\\d+", 
+        "\\]"          
+      ),
+      cols_remove = FALSE
+    ) %>% 
+    mutate(x_idx = as.numeric(x_idx)) %>% 
+    
+    # X var bridge
+    left_join(
+      data.frame(
+        x_idx = seq_len(ncol(data_list$x_hurdle)),
+        x_var = colnames(data_list$x_hurdle)
+      ), 
+      by = "x_idx"
+    ) %>% 
+    select(-x_idx)
+  
+  message("[", Sys.time(), "] Hurdle coefficients summarized")
+  
+} else {
+  message(
+    "[", Sys.time(), "] Model type does not have hurdle parameters to extract"
+    )
+}
 
 
 # Gamma coefficient summary  ---------------------------------------------------
@@ -905,6 +976,15 @@ name_prefix <- c(
   "predictions_prop_change"
 )
 
+
+if(hurdle) {
+  
+  out_data <- c(out_data, list(hurdle_coef))
+  name_prefix <- c(name_prefix, "coef_hurdle")
+  
+  message("[", Sys.time(), "] Hurdle outputs added to output list")
+}
+
 lapply(seq_along(out_data), function(x) {
   
   file_name <- file.path(export_dir,paste0(name_prefix[x],master_name))
@@ -913,6 +993,7 @@ lapply(seq_along(out_data), function(x) {
   message("[", Sys.time(), "] ", file_name, " exported")
 }
 )
+
 message("[", Sys.time(), "] Exports finished")
 
 

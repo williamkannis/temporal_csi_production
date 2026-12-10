@@ -10,6 +10,7 @@ message("============================================================")
 # DO NO RUN OUTSIDE OF SLURM.
 
 # House keeping  ===============================================================
+rm(list=ls())
 
 # Load in packages
 library(dplyr)
@@ -24,6 +25,7 @@ export_dir <- "hpc/outputs"
 name_prefix <- c(
   "coef_gamma",
   "coef_theta",
+  "coef_hurdle",
   "predictions_theta",
   "predictions_response",
   "predictions_annual_response",
@@ -46,10 +48,27 @@ names(file_list) <- name_prefix
 
 
 ### Check that all file types have the same number of files  ###
-if(length(unique(lengths(file_list))) !=1) {
+ 
+obj_len <-unique(
+      lengths(
+        file_list[names(file_list) != "coef_hurdle"]
+        )
+      )
+  
+hur_len <- unique(
+      lengths(
+        file_list[names(file_list) == "coef_hurdle"]
+        )
+      )
+  
+if(length(obj_len) !=1 | length(hur_len) != 1) {
   warning("Some file types have unequal number of species/response files")
+} else {
+  if(obj_len/hur_len != 2) {
+    warning("The number of hurdle files is not half teh number of the other files")
+  }
 }
-
+  
 
 ### Load in data  ###
 data_list <- lapply(file_list, function(x) {
