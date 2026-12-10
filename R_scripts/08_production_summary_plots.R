@@ -4,6 +4,7 @@
 
 # Creates the following summaries and plots
 
+#  * Response summary stats for result section of manuscript
 #  * Figure 2 - Response summary, seasonal, and annual trend plot
 
 

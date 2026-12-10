@@ -1,40 +1,38 @@
-#-------------------------------------------------------------------------------
-#
+# ==============================================================================
 #   Prepare data for HPC analysis scripts
-#
-#-------------------------------------------------------------------------------
+# ==============================================================================
 
-# AUTHOR: William K. Annis
+# Schedules the following jobs on HPC cluster
 
-# CREATED: Sept 3, 2026
+#  * Package installation
+#  * Model compliaiton
+#  * P:B model runs
+#  * Mean body size model runs
+#  * Density model runs
+#  * Biomass model runs
+#  * Production model runs
 
-# DESCRIPTION: 
 
-
-# Housekeeping  ----------------------------------------------------------------
+# Housekeeping  ================================================================
 rm(list = ls())
 
 # Load in packages
 library(ssh)
 
-
-# HPC configuration  -----------------------------------------------------------
-
 # Connect to cluster
 session <- ssh_connect("wka25@hpc-login.rcc.fsu.edu")
 
 
-# Hpc uploads  -----------------------------------------------------------------
+# Analysis preparation =========================================================
 
+# Hpc uploads 
 scp_upload(
   session = session,
   files = "hpc",
   to = "/gpfs/home/wka25/"
 )
 
-
-# Prepare for analysis  --------------------------------------------------------
-
+# Install required packages
 ssh_exec_wait(
   session,
   command = paste(
@@ -71,9 +69,7 @@ ssh_exec_wait(
 )
 
 
-
-
-# Run analyses on cluster  -----------------------------------------------------
+# Run analyses on cluster  =====================================================
 
 session <- ssh_connect("wka25@hpc-login.rcc.fsu.edu")
 
@@ -198,9 +194,7 @@ ssh_exec_wait(
 )
 
 
-# Model diagnostics  -----------------------------------------------------------
-
-
+# Model diagnostics  ===========================================================
 ssh_exec_wait(
   session,
   command = paste(
