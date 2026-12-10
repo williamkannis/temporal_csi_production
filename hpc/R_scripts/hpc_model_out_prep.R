@@ -9,10 +9,10 @@ message("============================================================")
 # For use with SBATCH on Slurm Scheduler. 
 # DO NO RUN OUTSIDE OF SLURM.
 
-## MAYBE SET SEED FOR PREDICTIONS!!!
 
 # House keeping  ===============================================================
 rm(list = ls())
+set.seed(123)
 
 # Packages
 message("[", Sys.time(), "] Loading packages...")
