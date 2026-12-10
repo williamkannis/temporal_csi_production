@@ -4,9 +4,9 @@
 
 # Creates the following plots:
 
-#   - Figure 3 — Global and CSI coefficient tree plot
-#   - Figure 4 — Production component and species contribution plot
-#   - Figure 5 — Predicted response at seasonal predictor plot
+#   * Figure 3 — Global and CSI coefficient tree plot
+#   * Figure 4 — Production component and species contribution plot
+#   * Figure 5 — Predicted response at seasonal predictor plot
 
 
 # House keeping  ===============================================================

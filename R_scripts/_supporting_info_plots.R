@@ -3,12 +3,13 @@
 # ==============================================================================
 
 # Creates the following plots:
-#
-#   - Figure SX   — Full hyperparameter coefficient plot
-#   - Figure SX   — Predicted coefficient at min/max hydroperiod plot
-#   - Figure SX   — Predicted coefficient at min/max predator plot
-#   - Figure SX-X — Region-year theta plots
-#   - Figure SX   — Predicted response at annual predictor plot
+
+#   * Figure SX   — Hurdle coefficient plot
+#   * Figure SX   — Full hyperparameter coefficient plot
+#   * Figure SX   — Predicted coefficient at min/max hydroperiod plot
+#   * Figure SX   — Predicted coefficient at min/max predator plot
+#   * Figure SX-X — Region-year theta plots
+#   * Figure SX   — Predicted response at annual predictor plot
 
 
 # House Keeping  ===============================================================

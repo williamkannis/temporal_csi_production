@@ -1,18 +1,13 @@
-#-------------------------------------------------------------------------------
-#
+# ==============================================================================
 #  Production summary and plotting 
-#
-#-------------------------------------------------------------------------------
+# ==============================================================================
 
-# AUTHOR: William K. Annis
+# Creates the following summaries and plots
 
-# CREATED: June 25, 2026
-
-# DESCRIPTION: 
+#  * Figure 2 - Response summary, seasonal, and annual trend plot
 
 
-# Housekeeping  ----------------------------------------------------------------
-
+# Housekeeping  ================================================================
 rm(list = ls())
 
 # Load in packages
@@ -32,7 +27,7 @@ len_df <-
   readRDS(file.path(input_dir,"fslen_imputed_2026-11-16.rds"))
 
 
-# Data preparation  ------------------------------------------------------------
+# Data preparation  ============================================================
 
 # Change zero lengths and P:B into NAs. These were changed to zeros as stan
 # hurdle models need zeros not NAs
@@ -134,7 +129,7 @@ year_prod <- prod_for %>%
   )
 
 
-# General plot details  --------------------------------------------------------
+# General plot details  ========================================================
 
 sp <- unique(prod_for$species)
 sp <- sp[order(sp)]
@@ -177,7 +172,7 @@ response <- c(
   )
 
 
-# Response summary  ------------------------------------------------------------
+# Response summary  ============================================================
 
 # Total response summary
 prod_for %>% 
@@ -211,7 +206,9 @@ prod_for %>%
   group_by(species) %>% 
   summarise(across(everything(),~median(.x,na.rm = T))) %>% 
   arrange(interval_biomass_mean)
-  
+
+
+# Response plot (Figure 2)  ====================================================
   
 # Response boxplots  -----------------------------------------------------------
 
@@ -278,7 +275,7 @@ ggsave(
 
 
 
-# Seasonal response plots  -------------------------------------------------
+# Seasonal response plots  -----------------------------------------------------
 season_list <- lapply(response,function(r){
   plot_df <-seasonal_prod %>% filter(species == "all")
   plot_df$y <- plot_df[[r]]
@@ -332,7 +329,7 @@ ggsave(
 )
 
 
-# Annual response plots---------------------------------------------------
+# Annual response plots---------------------------------------------------------
 
 year_list <- lapply(annual_response, function(r){
   plot_df <-year_prod
@@ -438,7 +435,7 @@ ggsave(
 )
 
 
-# # Species seasonal plot  -------------------------------------------------------
+# # Species seasonal plot  =====================================================
 # 
 # avg_seasonal_prod <- prod_for %>% 
 #   left_join(len_df %>% distinct(cum,period,waterperiod)) %>% 
