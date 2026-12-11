@@ -19,6 +19,7 @@ message("[", Sys.time(), "] Loading packages...")
 library(cmdstanr)
 library(dplyr)
 library(ggplot2)
+library(bayesplot)
 
 source("hpc/R_scripts/hpc_diag_functions.R")
 
@@ -27,7 +28,37 @@ message("[", Sys.time(), "] Packages loaded")
 ### Directories  ###
 out_dir <- "hpc/stan_outputs"
 data_dir <- "hpc/data"
-diag_dir <- "hpc/diagnostics"
+
+## Export directories 
+dir_list <- list(
+  
+  # Main directories
+  int <- "hpc/intermediate_diag",
+  diag <- "hpc/diagnostics",
+  
+  # Sub directories
+  trace <- "hpc/diagnostics/convergence/trace_plots",
+  rhat <- "hpc/diagnostics/convergence/rhat",
+  bulk_ess <- "hpc/diagnostics/convergence/bulk_ess",
+  tail_ess <- "hpc/diagnostics/convergence/tail_ess",
+  ppc_stat <- "hpc/diagnostics/ppc_plots/stat",
+  ppc_den <- "hpc/diagnostics/ppc_plots/density"
+)
+
+
+### Create any export directories that do not exist  ###
+message("[", Sys.time(), "] Checking if export directories exist...")
+
+lapply(dir_list, function(x) {
+  if (!dir.exists(x)) {
+    dir.create(x, recursive = TRUE)
+    
+    message("[", Sys.time(), "] Created directory ",x)
+  }
+})
+
+message("[", Sys.time(), "] All export directories now exist")
+
 
 
 # Load in data  ================================================================
@@ -103,7 +134,75 @@ message(
 )
 
 
-# Tweedie model fit diagnostics  =======================================================
+### Create plot title/file output names  ###
+message("[", Sys.time(), "] Creating output names...")
+
+response_name_list <- c(
+  "ptob" = "ptob",
+  "interval_mean_wt" = "mean_body_size",
+  "interval_density" = "density",
+  "interval_biomass_mean" = "biomass",
+  "production_mean" = "production"
+)
+
+output_name <- paste(sp,response_name_list[response],sep = "_")
+
+message("[", Sys.time(), "] COutput name assigned as ",output_name)
+
+
+# Trace plots  =================================================================
+
+message("[", Sys.time(), "] Starting traceplot creation")
+
+### Create a list of parameters to extract traceplots form  ###
+message("[", Sys.time(), "] Creating trace plot list")
+
+trace_list <- list(
+  hurdle = NULL,
+  gamma = c("gamma"),
+  L_omega = c("L_omega"),
+  variance = NULL
+)
+
+if (mod.type == "hurdle") {
+  
+  trace_list$hurdle <- c("delta","tau_hurdle")
+  trace_list$variance <- c(
+    "sigma","tau","theta_fixed","log_alpha_mean","sigma_log_alpha"
+  )
+  
+  message("[", Sys.time(), "] Trace plot list created based on hurdle model")
+} else {
+  
+  trace_list$variance <- c("sigma","tau","theta_fixed","phi","power")
+  
+  message("[", Sys.time(), "] Trace plot list created based on tweedie model")
+}
+
+
+### Save traceplots as multi-paged pdfs  ###
+message("[", Sys.time(), "] Startig traceplot export...")
+
+
+trace_file <- paste0("trace_plots_",output_name,".pdf")
+
+
+pdf(file.path(trace_path,trace_file), width = 8.5, height = 11)
+
+for (i in seq_along(trace_list)) {
+  if(is.null(trace_list[[i]])) next
+  print(mcmc_trace(out$draws(variables = trace_list[[i]])))
+}
+
+dev.off()
+
+message(
+  "[", Sys.time(), "] Traceplot export as ", 
+  file.path(trace_path,trace_file))
+
+
+
+# Tweedie model fit diagnostics  ===============================================
 
 if (mod.type == "tweedie") {
   
@@ -149,7 +248,7 @@ if (mod.type == "tweedie") {
       M_required, 
       " at the level of 1e-10"
     )
-    write.csv(NULL,file.path(diag_dir,paste0("LOW_M_",mods)))
+    write.csv(NULL,file.path(diag_dir$diag,paste0("LOW_M_",mods)))
   } else {
     
     message("[", Sys.time(), "] No issues with M")
@@ -193,8 +292,20 @@ if (mod.type == "hurdle") {
 }
 
 
-# PPC summary  =================================================================
+# PPC ==========================================================================
 
+message("[", Sys.time(), "] Starting PPC diagnositcs...")
+
+# PPC Density plots  -----------------------------------------------------------
+
+message("[", Sys.time(), "] Creating PPC density plot...")
+
+
+# PPC statistic plots  ---------------------------------------------------------
+
+
+
+# PPC Summary table  -----------------------------------------------------------
 ppc_summary <- function(y, y_rep) {
   # Ensure y_rep stays a matrix even if a group has only 1 observation
   if (!is.matrix(y_rep)) {
@@ -211,19 +322,19 @@ ppc_summary <- function(y, y_rep) {
   )
 }
 
-group_ppc <- function(y, y_rep, yr, rg) {
-  # Split row indices by group once (avoids repeated string matching & regex parsing)
-  idx_list <- split(seq_along(y), list(rg = rg, yr = yr), drop = TRUE)
-  
-  res_list <- lapply(idx_list, function(idx) {
-    df <- ppc_summary(y[idx], y_rep[, idx, drop = FALSE])
-    df$rg <- rg[idx[1L]]
-    df$yr <- yr[idx[1L]]
-    df
-  })
-  
-  do.call(rbind, res_list)
-}
+# group_ppc <- function(y, y_rep, yr, rg) {
+#   # Split row indices by group once (avoids repeated string matching & regex parsing)
+#   idx_list <- split(seq_along(y), list(rg = rg, yr = yr), drop = TRUE)
+#   
+#   res_list <- lapply(idx_list, function(idx) {
+#     df <- ppc_summary(y[idx], y_rep[, idx, drop = FALSE])
+#     df$rg <- rg[idx[1L]]
+#     df$yr <- yr[idx[1L]]
+#     df
+#   })
+#   
+#   do.call(rbind, res_list)
+# }
 
 
 y_rep <- out$draws("y_rep", format = "draws_matrix")
@@ -252,7 +363,7 @@ ppc <-diag$ppc$summary %>%
 write.csv(
   ppc,
   file.path(
-    diag_dir,
+    diag_dir$diag,
     "tables",
     paste0("ppc_",mods,".csv")
   ),
@@ -269,7 +380,7 @@ message("[", Sys.time(), "] Exporting ppc summaries...")
 write.csv(
   ppc_summary,
   file.path(
-    diag_dir,
+    diag_dir$diag,
     "tables",
     paste0("ppc_summary_",mods,".csv")
   ),
@@ -294,7 +405,7 @@ if (mod.type == "hurdle") {
   write.csv(
     hurd,
     file.path(
-      diag_dir,
+      diag_dir$diag,
       "tables",
       paste0("hurdle_",mods,".csv")
     ),
@@ -347,7 +458,7 @@ lapply(plot_names, function(x) {
   
   ggsave(
     filename = file.path(
-      diag_dir,
+      diag_dir$diag,
       "plots",
       paste0(x,"_",mods,".png")
     ),
