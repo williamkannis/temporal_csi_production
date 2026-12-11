@@ -21,6 +21,7 @@ library(dplyr)
 library(stringr)
 # library(tidytable) use :: notation instead to avoid conflicts
 library(tidyr)
+library(posterior)
 
 message("[", Sys.time(), "] Packages loaded")
 
@@ -36,6 +37,8 @@ if (!dir.exists(export_dir)) {
   
   message("[", Sys.time(), "] Created directory ",export_dir)
 }
+
+
 
 # Data loading  ================================================================
 
