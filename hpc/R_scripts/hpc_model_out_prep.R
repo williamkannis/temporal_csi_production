@@ -30,7 +30,12 @@ out_dir <- "hpc/stan_outputs"
 data_dir <- "hpc/data"
 export_dir <- "hpc/intermediate"
 
-
+# Check if output directory exists
+if (!dir.exists(export_dir)) {
+  dir.create(export_dir, recursive = TRUE)
+  
+  message("[", Sys.time(), "] Created directory ",export_dir)
+}
 
 # Data loading  ================================================================
 
