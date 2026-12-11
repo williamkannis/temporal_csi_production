@@ -25,7 +25,8 @@ export_dir <- "hpc/outputs"
 name_prefix <- c(
   "coef_gamma",
   "coef_theta",
-  "coef_hurdle",
+  "coef_sigma",
+  "coef_var",
   "predictions_theta",
   "predictions_response",
   "predictions_annual_response",
@@ -89,21 +90,6 @@ data_list <- lapply(file_list, function(x) {
 
 
 # Exporting  ===================================================================
-
-# ### Export each file type  ###
-# message("[", Sys.time(), "] Starting exporting...")
-# 
-# lapply(name_prefix, function(x){
-#   
-#   df <- data_list[[x]]
-#   file_name <- file.path(export_dir,(paste0(x,".rds")))
-#   saveRDS(df,file_name)
-#   
-#   message("[", Sys.time(), "] ", x, " exported")
-#   
-# })
-# 
-# message("[", Sys.time(), "] Exports finished")
 
 ### Export into one file  ###
 message("[", Sys.time(), "] Starting exporting...")

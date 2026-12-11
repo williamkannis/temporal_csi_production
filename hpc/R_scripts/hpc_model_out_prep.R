@@ -199,15 +199,15 @@ if (hurdle) {
   
   hurdle_coef <- out$summary(
     "delta",
-    median,
-    quantile, 
-    .args = list(probs = c(ci_min, ci_max))
+    posterior::default_summary_measures()[1:4],
+    quantiles = ~ posterior::quantile2(., probs = c(0.025, 0.975)),
+    posterior::default_convergence_measures()
   ) %>% 
-    rename(
-      lwr = paste0(ci_min*100,"%"),
-      upr = paste0(ci_max*100,"%")
-    ) %>% 
     mutate(
+      
+      # Create standardized credible interval columns for plotting
+      lwr = .data[[paste0("q", ci_min * 100)]],
+      upr = .data[[paste0("q", ci_max * 100)]],
       overlap0 = case_when(
         lwr*upr >0 ~ F,
         T ~ T
@@ -215,7 +215,8 @@ if (hurdle) {
       
       # Create model indexing columns
       species = sp,
-      response = response,
+      response = response
+      
     ) %>% 
     
     # Bridge coef names with x_hurdle variable names
@@ -260,15 +261,15 @@ message("[", Sys.time(), "] Summarizing gamma coefficients...")
 
 gamma_coef <- out$summary(
   c("gamma","theta_fixed"),
-  median,
-  quantile, 
-  .args = list(probs = c(ci_min, ci_max))
+  posterior::default_summary_measures()[1:4],
+  quantiles = ~ posterior::quantile2(., probs = c(0.025, 0.975)),
+  posterior::default_convergence_measures()
 ) %>% 
-  rename(
-    lwr = paste0(ci_min*100,"%"),
-    upr = paste0(ci_max*100,"%")
-  ) %>% 
   mutate(
+    
+    # Create standardized credible interval columns for plotting
+    lwr = .data[[paste0("q", ci_min * 100)]],
+    upr = .data[[paste0("q", ci_max * 100)]],
     overlap0 = case_when(
       lwr*upr >0 ~ F,
       T ~ T
@@ -276,7 +277,8 @@ gamma_coef <- out$summary(
     
     # Create model indexing columns
     species = sp,
-    response = response,
+    response = response
+    
   ) %>% 
   
   # Bridge coef names with x and z variable names
@@ -347,15 +349,15 @@ message("[", Sys.time(), "] Summarizing Theta coefficients...")
 
 theta_coef <- out$summary(
   "theta",
-  median,
-  quantile, 
-  .args = list(probs = c(ci_min, ci_max))
+  posterior::default_summary_measures()[1:4],
+  quantiles = ~ posterior::quantile2(., probs = c(0.025, 0.975)),
+  posterior::default_convergence_measures()
 ) %>% 
-  rename(
-    lwr = paste0(ci_min*100,"%"),
-    upr = paste0(ci_max*100,"%")
-  ) %>% 
   mutate(
+    
+    # Create standardized credible interval columns for plotting
+    lwr = .data[[paste0("q", ci_min * 100)]],
+    upr = .data[[paste0("q", ci_max * 100)]],
     overlap0 = case_when(
       lwr*upr >0 ~ F,
       T ~ T
@@ -363,7 +365,8 @@ theta_coef <- out$summary(
     
     # Create model indexing columns
     species = sp,
-    response = response,
+    response = response
+    
   ) %>% 
   
   # Bridge coef names with x variable names, regions, and wateryear
@@ -430,6 +433,105 @@ message("[", Sys.time(), "] Theta coef summary created")
 # theta_bridge <- theta_coef %>% 
 #   distinct(variable,x_var,region,wateryear)
 # message("[", Sys.time(), "] Theta-variable name bridge created")
+
+
+# Sigma coefficients  -----------------------------------------------------------
+
+# Region year random effect variance
+
+message("[", Sys.time(), "] Summarizing sigma coefficients...")
+
+sigma_coef <- out$summary(
+  "sigma",
+  posterior::default_summary_measures()[1:4],
+  quantiles = ~ posterior::quantile2(., probs = c(0.025, 0.975)),
+  posterior::default_convergence_measures()
+) %>% 
+  mutate(
+    
+    # Create standardized credible interval columns for plotting
+    lwr = .data[[paste0("q", ci_min * 100)]],
+    upr = .data[[paste0("q", ci_max * 100)]],
+    overlap0 = case_when(
+      lwr*upr >0 ~ F,
+      T ~ T
+    ),
+    
+    # Create model indexing columns
+    species = sp,
+    response = response
+    
+  ) %>% 
+  
+  # Bridge coef names with x_hurdle variable names
+  tidytable::separate_wider_regex(
+    cols = variable,
+    patterns = c(
+      ".*",          
+      "\\[",         
+      x_idx = "\\d+", 
+      "\\]"          
+    ),
+    cols_remove = FALSE
+  ) %>% 
+  mutate(x_idx = as.numeric(x_idx)) %>% 
+  
+  # X var bridge
+  left_join(
+    data.frame(
+      x_idx = seq_len(ncol(data_list$x)),
+      x_var = colnames(data_list$x)
+    ), 
+    by = "x_idx"
+  ) %>% 
+  select(-x_idx)
+
+message("[", Sys.time(), "] Sigma coefficients summarized")
+
+
+# Other variance coeficents  ---------------------------------------------------
+
+# Site random effects and likelihood specific parameters
+
+message("[", Sys.time(), "] Summarizing other variance coefficients")
+other_params <- "tau"
+
+if(hurdle) {
+  
+  other_params <-c(other_params,"tau_hurdle","log_alpha_mean","sigma_log_alpha")
+  message("[", Sys.time(), "] Hurdle model parameters selected")
+  
+} else{
+  
+  other_params <- c(other_params,"phi","power")
+  message("[", Sys.time(), "] Tweedie model parameters selected")
+  
+}
+
+
+var_coef <- out$summary(
+  other_params,
+  posterior::default_summary_measures()[1:4],
+  quantiles = ~ posterior::quantile2(., probs = c(0.025, 0.975)),
+  posterior::default_convergence_measures()
+) %>% 
+  mutate(
+    
+    # Create standardized credible interval columns for plotting
+    lwr = .data[[paste0("q", ci_min * 100)]],
+    upr = .data[[paste0("q", ci_max * 100)]],
+    overlap0 = case_when(
+      lwr*upr >0 ~ F,
+      T ~ T
+    ),
+    
+    # Create model indexing columns
+    species = sp,
+    response = response
+    
+  )
+
+message("[", Sys.time(), "] Other variance coefficients summarized")
 
 
 
@@ -962,6 +1064,8 @@ out_data <- list(
   gamma_coef,
   theta_coef,
   theta_pred,
+  sigma_coef,
+  var_coef,
   response_pred,
   response_annual_pred,
   prop_change
@@ -970,6 +1074,8 @@ out_data <- list(
 name_prefix <- c(
   "coef_gamma",
   "coef_theta",
+  "coef_sigma",
+  "coef_var",
   "predictions_theta",
   "predictions_response",
   "predictions_annual_response",
