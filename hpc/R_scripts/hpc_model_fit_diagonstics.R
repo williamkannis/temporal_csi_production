@@ -28,7 +28,7 @@ library(dplyr)
 library(ggplot2)
 library(bayesplot)
 
-source("hpc/R_scripts/hpc_diag_functions.R")
+# source("hpc/R_scripts/hpc_diag_functions.R")
 
 message("[", Sys.time(), "] Packages loaded")
 
@@ -46,8 +46,8 @@ dir_list <- list(
   # Sub directories
   trace = "hpc/diagnostics/convergence/trace_plots",
   rhat = "hpc/diagnostics/convergence/rhat",
-  ess_bulk = "hpc/diagnostics/convergence/bulk_ess",
-  ess_tail = "hpc/diagnostics/convergence/tail_ess",
+  ess_bulk = "hpc/diagnostics/convergence/ess_bulk",
+  ess_tail = "hpc/diagnostics/convergence/ess_tail",
   ppc_stat = "hpc/diagnostics/ppc_plots/stat",
   ppc_den = "hpc/diagnostics/ppc_plots/density"
   
@@ -158,6 +158,7 @@ output_name <- paste(sp,response_name_list[response],sep = "_")
 message("[", Sys.time(), "] COutput name assigned as ",output_name)
 
 
+
 # Convergence  =================================================================
 
 
@@ -244,10 +245,10 @@ lapply(c("rhat","ess_bulk","ess_tail"), function(x){
     theme_classic()
   
   file_name <- paste(x,"_hist_",output_name,".png")
-  file_path <- file.path(dir_list[[x]])
+  file_path <- file.path(dir_list[[x]],file_name)
   
   ggsave(
-    "test.png",
+    file_path,
     plot=plot,
     height = 6,
     width = 6,
@@ -400,7 +401,7 @@ ggsave(
   bg = "white"
 )
 
-message("[", Sys.time(), "] ppc density plot exported as ",gg_den_path)
+message("[", Sys.time(), "] ppc density plot exported as ",ppc_den_path)
 
 
 ### Export raw ggplot object to be combined  ###
@@ -508,16 +509,17 @@ message("[", Sys.time(), "] Creating PPC summary table created")
 ### Export table  ###
 message("[", Sys.time(), "] Exporting PPC summary table...")
 
+ppc_table_name <- paste0("ppc_summary_",mods,".csv")
 write.csv(
   ppc_summary,
   file.path(
     dir_list$int,
-    paste0("ppc_summary_",mods,".csv")
+    ppc_table_name
   ),
   row.names = F
 )
 
-message("[", Sys.time(), "] ppc summary exported",)
+message("[", Sys.time(), "] ppc summary exported",ppc_table_name)
 
 
 
