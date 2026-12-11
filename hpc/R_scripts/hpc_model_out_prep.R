@@ -1071,9 +1071,9 @@ message("[", Sys.time(), "] Starting export...")
 out_data <- list(
   gamma_coef,
   theta_coef,
-  theta_pred,
   sigma_coef,
   var_coef,
+  theta_pred,
   response_pred,
   response_annual_pred,
   prop_change

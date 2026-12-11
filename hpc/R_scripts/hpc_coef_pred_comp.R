@@ -25,6 +25,7 @@ export_dir <- "hpc/outputs"
 name_prefix <- c(
   "coef_gamma",
   "coef_theta",
+  "coef_hurdle",
   "coef_sigma",
   "coef_var",
   "predictions_theta",
