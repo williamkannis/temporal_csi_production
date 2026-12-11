@@ -33,16 +33,16 @@ data_dir <- "hpc/data"
 dir_list <- list(
   
   # Main directories
-  int <- "hpc/intermediate_diag",
-  diag <- "hpc/diagnostics",
+  int = "hpc/intermediate_diag",
+  diag = "hpc/diagnostics",
   
   # Sub directories
-  trace <- "hpc/diagnostics/convergence/trace_plots",
-  rhat <- "hpc/diagnostics/convergence/rhat",
-  bulk_ess <- "hpc/diagnostics/convergence/bulk_ess",
-  tail_ess <- "hpc/diagnostics/convergence/tail_ess",
-  ppc_stat <- "hpc/diagnostics/ppc_plots/stat",
-  ppc_den <- "hpc/diagnostics/ppc_plots/density"
+  trace = "hpc/diagnostics/convergence/trace_plots",
+  rhat = "hpc/diagnostics/convergence/rhat",
+  bulk_ess = "hpc/diagnostics/convergence/bulk_ess",
+  tail_ess = "hpc/diagnostics/convergence/tail_ess",
+  ppc_stat = "hpc/diagnostics/ppc_plots/stat",
+  ppc_den = "hpc/diagnostics/ppc_plots/density"
 )
 
 
@@ -183,11 +183,10 @@ if (mod.type == "hurdle") {
 ### Save traceplots as multi-paged pdfs  ###
 message("[", Sys.time(), "] Startig traceplot export...")
 
-
 trace_file <- paste0("trace_plots_",output_name,".pdf")
+trace_path <- file.path(dir_list$trace,trace_file)
 
-
-pdf(file.path(trace_path,trace_file), width = 8.5, height = 11)
+pdf(trace_path, width = 8.5, height = 11)
 
 for (i in seq_along(trace_list)) {
   if(is.null(trace_list[[i]])) next
@@ -196,9 +195,7 @@ for (i in seq_along(trace_list)) {
 
 dev.off()
 
-message(
-  "[", Sys.time(), "] Traceplot export as ", 
-  file.path(trace_path,trace_file))
+message("[", Sys.time(), "] Traceplot export as ", trace_path) 
 
 
 
@@ -248,7 +245,7 @@ if (mod.type == "tweedie") {
       M_required, 
       " at the level of 1e-10"
     )
-    write.csv(NULL,file.path(diag_dir$diag,paste0("LOW_M_",mods)))
+    write.csv(NULL,file.path(dir_list$diag,paste0("LOW_M_",mods)))
   } else {
     
     message("[", Sys.time(), "] No issues with M")
@@ -296,13 +293,98 @@ if (mod.type == "hurdle") {
 
 message("[", Sys.time(), "] Starting PPC diagnositcs...")
 
+### Extract simulated data  ###
+message("[", Sys.time(), "] Extracting simulated data...")
+
+y_rep <- out$draws("y_rep", format = "matrix")
+
+message("[", Sys.time(), "] Simulated data extracted")
+
+
+
 # PPC Density plots  -----------------------------------------------------------
 
+### Create PPC density plots  ###
 message("[", Sys.time(), "] Creating PPC density plot...")
 
+ppc_den <- ppc_dens_overlay(
+  data_list$y,
+  y_rep[1:1000,]
+) + 
+  labs(title = output_name) 
 
-# PPC statistic plots  ---------------------------------------------------------
+message("[", Sys.time(), "] PPC density plot created")
 
+
+### Export plot for repository  ###
+message("[", Sys.time(), "] Exporting ppc density plot...")
+
+ppc_den_name <- paste0("ppc_den_",output_name,".png")
+ppc_den_path <- file.path(dir_list$ppc_den,ppc_den_name)
+ggsave(
+  ppc_den_path,
+  ppc_den,
+  height = 4,
+  width =4,
+  dpi = 300,
+  bg = "white"
+)
+
+message("[", Sys.time(), "] ppc density plot exported as ",gg_den_path)
+
+
+### Export raw ggplot object to be combined  ###
+message("[", Sys.time(), "] Exporting raw ppc den ggplot object...")
+
+ppc_den_raw <- ppc_den +theme(legend.position = "none")
+ppc_den_raw_name <- paste0("ppc_den_",output_name,".rds")
+saveRDS(ppc_den_raw,file.path(dir_list$int,ppc_den_raw_name))
+
+message("[", Sys.time(), "] Raw ppc den ggplot object expport as ",ppc_den_raw_name)
+
+
+
+# PPC group means  -------------------------------------------------------------
+
+
+
+
+# PPC statistic plot   ---------------------------------------------------------
+
+
+### Create a list of statistics to calculate
+upper90 <- function(x) quantile(x, probs = 0.90)
+prop_zero <- function(x) mean(x == 0)
+ppc_stats <- c("mean","median","sd","upper90","prop_zero")
+
+
+lapply(ppc_stats, function(x) {
+  
+  message("[", Sys.time(), "] Exporting ppc ",x," plot...")
+  
+  plot <- ppc_stat(
+    y = data_list$y,
+    yrep = y_rep,
+    stat = x
+  )+ 
+    labs(title = output_name)
+  
+  file_name <- paste0("ppc_",x,"_plot_",output_name,".png")
+  file_path <- file.path(dir_list$ppc_stat,file_name)
+  
+  ggsave(
+    file_path,
+    plot=plot,
+    height = 4,
+    width = 4,
+    dpi = 300,
+    bg = "white"
+    
+  )
+  
+  message("[", Sys.time(), "] Exported ",file_path)
+  
+})
 
 
 # PPC Summary table  -----------------------------------------------------------
@@ -317,7 +399,9 @@ ppc_summary <- function(y, y_rep) {
     median    = mean(matrixStats::rowMedians(y_rep) >= median(y)),
     sd        = mean(matrixStats::rowSds(y_rep) >= sd(y)),
     max       = mean(matrixStats::rowMaxs(y_rep) >= max(y)),
-    upper90   = mean(matrixStats::rowQuantiles(y_rep, probs = 0.90) >= quantile(y, 0.90, names = FALSE)),
+    upper90   = mean(
+      matrixStats::rowQuantiles(y_rep, probs = 0.90) >= 
+        quantile(y, 0.90, names = FALSE)),
     prop_zero = mean(rowMeans(y_rep == 0) >= mean(y == 0))
   )
 }
@@ -337,6 +421,8 @@ ppc_summary <- function(y, y_rep) {
 # }
 
 
+message("[", Sys.time(), "] Creating PPC summary tables....")
+
 y_rep <- out$draws("y_rep", format = "draws_matrix")
 y <- data_list$y
 # yr <- data$yr
@@ -346,49 +432,49 @@ ppc_summary <- ppc_summary(y, y_rep)
 ppc_summary$species <- sp
 ppc_summary$response <- response
 
-
-# Export model fit diagnostics  ================================================
-
-message("[", Sys.time(), "] Exporting model fit diagnostics...")
-
-### Export PPC table  ###
-message("[", Sys.time(), "] Exporting ppc tables...")
-
-ppc <-diag$ppc$summary %>% 
-  mutate(
-    species = sp,
-    response = response
-  )
-
-write.csv(
-  ppc,
-  file.path(
-    diag_dir$diag,
-    "tables",
-    paste0("ppc_",mods,".csv")
-  ),
-  row.names = F
-)
-
-message("[", Sys.time(), "] ppc tables exported")
+message("[", Sys.time(), "] Creating PPC summary table created")
 
 
-### Export PPC table  ###
-message("[", Sys.time(), "] Exporting ppc summaries...")
-
+### Export table  ###
+message("[", Sys.time(), "] Exporting PPC summary table...")
 
 write.csv(
   ppc_summary,
   file.path(
-    diag_dir$diag,
-    "tables",
+    dir_list$int,
     paste0("ppc_summary_",mods,".csv")
   ),
   row.names = F
 )
 
-message("[", Sys.time(), "] ppc summary exported")
+message("[", Sys.time(), "] ppc summary exported",)
 
+
+
+# Export model fit diagnostics  ================================================
+
+message("[", Sys.time(), "] Exporting model fit diagnostics...")
+
+# ### Export PPC table  ###
+# message("[", Sys.time(), "] Exporting ppc tables...")
+# 
+# ppc <-diag$ppc$summary %>% 
+#   mutate(
+#     species = sp,
+#     response = response
+#   )
+# 
+# write.csv(
+#   ppc,
+#   file.path(
+#     dir_list$diag,
+#     "tables",
+#     paste0("ppc_",mods,".csv")
+#   ),
+#   row.names = F
+# )
+# 
+# message("[", Sys.time(), "] ppc tables exported")
 
 
 ### Export hurdle diagnostics
@@ -405,7 +491,7 @@ if (mod.type == "hurdle") {
   write.csv(
     hurd,
     file.path(
-      diag_dir$diag,
+      dir_list$diag,
       "tables",
       paste0("hurdle_",mods,".csv")
     ),
@@ -458,7 +544,7 @@ lapply(plot_names, function(x) {
   
   ggsave(
     filename = file.path(
-      diag_dir$diag,
+      dir_list$diag,
       "plots",
       paste0(x,"_",mods,".png")
     ),
