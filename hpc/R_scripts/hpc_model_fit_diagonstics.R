@@ -155,7 +155,7 @@ response_name_list <- c(
 
 output_name <- paste(sp,response_name_list[response],sep = "_")
 
-message("[", Sys.time(), "] COutput name assigned as ",output_name)
+message("[", Sys.time(), "] Output name assigned as ",output_name)
 
 
 
