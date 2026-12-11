@@ -9,6 +9,13 @@ message("============================================================")
 # For use with SBATCH on Slurm Scheduler. 
 # DO NO RUN OUTSIDE OF SLURM.
 
+## NEED TO DO  ###
+
+# PPC MEAN GROUPS
+# RESIDUAL QQ
+# RESIDUAL VS FITTED
+# RESIDUAL REGION-YEAR
+
 
 # House keeping  ===============================================================
 rm(list = ls())
@@ -39,10 +46,11 @@ dir_list <- list(
   # Sub directories
   trace = "hpc/diagnostics/convergence/trace_plots",
   rhat = "hpc/diagnostics/convergence/rhat",
-  bulk_ess = "hpc/diagnostics/convergence/bulk_ess",
-  tail_ess = "hpc/diagnostics/convergence/tail_ess",
+  ess_bulk = "hpc/diagnostics/convergence/bulk_ess",
+  ess_tail = "hpc/diagnostics/convergence/tail_ess",
   ppc_stat = "hpc/diagnostics/ppc_plots/stat",
   ppc_den = "hpc/diagnostics/ppc_plots/density"
+  
 )
 
 
@@ -150,8 +158,10 @@ output_name <- paste(sp,response_name_list[response],sep = "_")
 message("[", Sys.time(), "] COutput name assigned as ",output_name)
 
 
-# Trace plots  =================================================================
+# Convergence  =================================================================
 
+
+# Trace plots  -----------------------------------------------------------------
 message("[", Sys.time(), "] Starting traceplot creation")
 
 ### Create a list of parameters to extract traceplots form  ###
@@ -196,6 +206,66 @@ for (i in seq_along(trace_list)) {
 dev.off()
 
 message("[", Sys.time(), "] Traceplot export as ", trace_path) 
+
+
+
+# Rhat and ess histograms  -----------------------------------------------------
+
+### Extract rhat and ess values  ###
+message("[", Sys.time(), "] Extracting rhat and ess values...")
+
+conv <- out$summary(NULL,c("rhat","ess_bulk","ess_tail"))
+
+message("[", Sys.time(), "] rhat and ess values extracted")
+
+
+### Export histograms ###
+message("[", Sys.time(), "] Exporting histograms...")
+
+hist_limits <- c(
+  "rhat" = 1.01,
+  "ess_bulk" = 400,
+  "tail_bulk" = 400
+)
+
+
+lapply(c("rhat","ess_bulk","ess_tail"), function(x){
+  
+  message("[", Sys.time(), "] Exporting histogram for ",x,"...")
+  
+  plot_df <- conv
+  plot_df$value <- plot_df[[x]]
+  
+  plot <- ggplot(plot_df, aes(x = value)) +
+    geom_histogram(fill = "steelblue", color = "white") +
+    xlab(x)+
+    labs(title=output_name) +
+    geom_vline(xintercept = hist_limits[x], color = "red",linewidth = 2)+
+    theme_classic()
+  
+  file_name <- paste(x,"_hist_",output_name,".png")
+  file_path <- file.path(dir_list[[x]])
+  
+  ggsave(
+    "test.png",
+    plot=plot,
+    height = 6,
+    width = 6,
+    dpi = 300,
+    bg = "white"
+  )
+  
+  message("[", Sys.time(), "] Histograms exported as ",file_path)
+  
+  ### Export raw ggplot objects for combined plots
+  message("[", Sys.time(), "] Exporting raw histogram object for ",x,"...")
+  
+  raw_name <- paste(x,"_hist_",output_name,".rds")
+  saveRDS(conv,file.path(dir_list$int,raw_name))
+  
+  message("[", Sys.time(), "] Raw histogram object exported as ",raw_name)
+  
+})
 
 
 
