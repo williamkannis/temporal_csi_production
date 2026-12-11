@@ -6,14 +6,13 @@
 
 #   * Figure SX   — Hurdle coefficient plot
 #   * Figure SX   — Full hyperparameter coefficient plot
-#   * Figure SX   — Predicted coefficient at min/max hydroperiod plot
-#   * Figure SX   — Predicted coefficient at min/max predator plot
+#   * Figure SX-X — Predicted coefficient at min/max annual predictor plot
 #   * Figure SX-X — Region-year theta plots
 #   * Figure SX   — Predicted response at annual predictor plot
 
 
 # House Keeping  ===============================================================
-rm(ls = list())
+rm(list = ls())
 
 # Packages
 library(dplyr)
@@ -28,7 +27,7 @@ sp_dir <- "figures/species_plots"
 
 # Data
 out_list <- readRDS(file.path(out_dir,"model_output_summaries.rds"))
-hurdle
+hurdle_df <- out_list$coef_hurdle
 coef_df <- out_list$coef_gamma
 predictions_theta <- out_list$predictions_theta
 theta <- out_list$coef_theta
@@ -63,6 +62,131 @@ rg_colors <- c(
 
 
 # Hurdle plots  ================================================================
+
+pd <- position_dodge(width = .8)
+h_responses <- c("ptob","interval_mean_wt")
+
+hurdle_plot_list <- lapply(h_responses, function(r) {
+  
+  # Prepare data for plots
+  plot_df <- hurdle_df %>% 
+    filter(
+      response == r,
+      !x_var %in% c("int")
+    ) %>% 
+    mutate(
+      x_var = factor(
+        x_var,
+        levels= rev(
+          c(
+            "depth",
+            "plt_cov_int",
+            "peri_vol_int",
+            "dsldd_int"
+          )
+        )
+      ),
+      species = forcats::fct_rev(species),
+
+      # dodge_group = interaction(
+      #   species,
+      #   z_var,
+      #   sep = "_",
+      #   lex.order = TRUE
+      # )
+    ) %>% 
+    filter(x_var != "int")
+  
+  # Create plot 
+  plot <- ggplot(
+    data=plot_df, 
+    aes(
+      y=x_var,
+      x=median,
+      color = species,
+      fill = species,
+      alpha = overlap0,
+      # group = dodge_group,
+      # shape = z_var,
+      linewidth = species,
+      size = species
+    )
+  ) +
+    geom_vline(xintercept = 0, color = "red",linewidth =2) + 
+    
+    # global 95CI
+    geom_errorbarh(
+      aes(
+        xmin = lwr, 
+        xmax = upr
+      ),
+      height =0,
+      position = pd,
+      # linewidth = 2,
+    )+
+    
+    # Global coef median
+    geom_point(
+      position = pd,
+      # size = 5
+    )+ 
+    
+    # Set custom plotting parameters
+    scale_alpha_manual(
+      values = c(`TRUE` = 0.3, `FALSE` = 1),
+      guide = "none"
+    ) +
+    scale_linewidth_manual(
+      values = rev(c(3,rep(2,6)))
+    )+
+    scale_size_manual(
+      values = rev(c(8,rep(5,6)))
+    )+
+    scale_color_manual(values =sp_colors)+
+    scale_fill_manual(values =sp_colors)+
+    
+    # Theme and display settings
+    xlab("")+
+    theme(legend.position="none")+
+    theme(
+      axis.title.y = element_blank(),
+      axis.text.y  = element_blank(),
+      axis.ticks.y = element_blank(),
+      panel.grid.major.y = element_blank(),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_blank(),
+      panel.border = element_blank(),
+      plot.border  = element_blank(),
+      axis.line.x = element_line(color = "black", linewidth = 2),
+      panel.background = element_rect(fill = "transparent", color = NA),
+      plot.background  = element_rect(fill = "transparent", color = NA),
+      axis.text.x = element_text(size = 18)
+    )
+})
+
+# Arrange plots into one
+hurdle_plot <- plot_grid(
+  plotlist = hurdle_plot_list,
+  ncol = 2,
+  nrow = 1,
+  align = "hv",
+  axis = "none",
+  byrow = TRUE
+)
+
+# Export
+ggsave(
+  file.path(
+    plot_dir,
+    "hurdle_coef",
+    "_hurdle_coef_plot.png"
+  ),
+  hurdle_plot,
+  dpi = 600,
+  height = 16,
+  width = 8
+)
+
 
 
 # Full coefficients  ===========================================================
